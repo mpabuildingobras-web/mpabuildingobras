@@ -3,13 +3,14 @@
 // (telas_bloqueadas), mas nunca dar a alguém uma tela que o perfil dele não tem.
 
 export const PERFIS = {
-  socio: { rotulo: 'Sócio', inicio: 'painel' },
+  socio: { rotulo: 'Sócio', inicio: 'inicio' },
   auxiliar: { rotulo: 'Auxiliar', inicio: 'hoje' },
-  cliente: { rotulo: 'Cliente', inicio: 'avanco' },
+  cliente: { rotulo: 'Cliente', inicio: 'inicio' },
 }
 
 export const TELAS = {
-  painel: { titulo: 'Painel do dia', curto: 'Início', icone: 'home' },
+  inicio: { titulo: 'Início', curto: 'Início', icone: 'home' },
+  painel: { titulo: 'Painel do dia', curto: 'Painel', icone: 'lista' },
   hoje: { titulo: 'Diário de hoje', curto: 'Hoje', icone: 'diario' },
   meusDiarios: { titulo: 'Meus diários', curto: 'Diários', icone: 'lista' },
   avanco: { titulo: 'Avanço da obra', curto: 'Avanço', icone: 'home' },
@@ -38,8 +39,10 @@ export const TELAS = {
 // mais  = o resto, que no computador aparece direto no menu lateral.
 export const MENUS = {
   socio: {
-    barra: ['painel', 'diario', 'cronograma', 'tarefas'],
-    mais: ['evolucao', 'planejamento', 'gestao', 'servicos', 'contratados', 'cotacoes', 'medicoes', 'orcamento', 'financeiro', 'faturamento', 'fotos', 'obras', 'usuarios', 'perfil'],
+    // Dashboard geral na tela inicial; Gestão de Obras, Financeiro da obra e Planejamento saíram do menu
+    // (pedido da sócia em 28/11/2026). O código delas continua no projeto, para voltar se precisar.
+    barra: ['inicio', 'diario', 'cronograma', 'tarefas'],
+    mais: ['painel', 'evolucao', 'servicos', 'contratados', 'cotacoes', 'medicoes', 'orcamento', 'faturamento', 'fotos', 'obras', 'usuarios', 'perfil'],
   },
   auxiliar: {
     barra: ['hoje', 'meusDiarios', 'perfil'],
@@ -48,7 +51,8 @@ export const MENUS = {
   cliente: {
     // Orçamento só com o valor ENG. por etapa e o total, nunca o MO (quadro, 24/11/2026);
     // previsto × executado em Evolução, sem custo (quadro, 24/11/2026).
-    barra: ['avanco', 'pagamentos', 'diario', 'fotos'],
+    // Tela inicial = o Dashboard da obra dele (28/11/2026), no lugar do antigo Avanço.
+    barra: ['inicio', 'pagamentos', 'diario', 'fotos'],
     mais: ['evolucao', 'orcamento', 'cotacoes', 'perfil'],
   },
 }
@@ -96,7 +100,7 @@ export function podeAbrir(perfil, tela, bloqueadas = []) {
 }
 
 // Telas que funcionam sem nenhuma obra cadastrada. As outras pedem para cadastrar a primeira.
-const TELAS_SEM_OBRA = ['obras', 'contratados', 'usuarios', 'perfil', 'mais', 'gestao', 'faturamento']
+const TELAS_SEM_OBRA = ['inicio', 'obras', 'contratados', 'usuarios', 'perfil', 'mais', 'gestao', 'faturamento']
 
 export function telaPrecisaDeObra(tela, params = {}) {
   if (tela === 'fichaObra') return !params.nova

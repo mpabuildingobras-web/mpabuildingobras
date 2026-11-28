@@ -1,12 +1,12 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Icon, Vazio } from '../components'
 import { ErroDeTela } from '../components/ErroDeTela'
+import { PuxarParaAtualizar } from '../components/PuxarParaAtualizar'
 import { SeletorObra } from '../components/SeletorObra'
 import { useObra } from '../lib/ObraContext'
 import { PERFIS, SUBTELAS, TELAS, itensDaBarra, menuDoUsuario, podeAbrir, telaDoMenu, telaInicial, telaPrecisaDeObra } from '../lib/menus'
 import { HOJE } from '../lib/dados'
 import { pode } from '../lib/permissoes'
-import { Avanco } from '../screens/avanco'
 import { Perfil } from '../screens/cadastros'
 import { Contratados } from '../screens/contratados'
 import { Cotacoes } from '../screens/cotacoes'
@@ -15,15 +15,13 @@ import { DiarioDia, DiarioLista } from '../screens/diario'
 import { EditarServico } from '../screens/editarServico'
 import { Evolucao } from '../screens/evolucao'
 import { Faturamento } from '../screens/faturamento'
-import { Financeiro } from '../screens/financeiro'
 import { Fotos } from '../screens/fotos'
-import { Gestao } from '../screens/gestao'
+import { Inicio } from '../screens/inicio'
 import { Mais } from '../screens/mais'
 import { MedicaoDetalhe, Medicoes, Pagamentos } from '../screens/medicoes'
 import { FichaObra, Obras } from '../screens/obras'
 import { Orcamento } from '../screens/orcamento'
 import { Painel } from '../screens/painel'
-import { Planejamento } from '../screens/planejamento'
 import { Servicos } from '../screens/servicos'
 import { Tarefas } from '../screens/tarefas'
 import { Usuarios } from '../screens/usuarios'
@@ -32,7 +30,7 @@ import { Usuarios } from '../screens/usuarios'
 export default function Shell({ usuario, onSair }) {
   const perfil = usuario.role
   const bloqueadas = usuario.telas_bloqueadas ?? []
-  const { obra, obraId } = useObra()
+  const { obra, obraId, recarregarObras } = useObra()
   const [route, setRoute] = useState({ screen: telaInicial(perfil, bloqueadas), params: {}, obraId })
   // obraDestino: quando a tela abre já trocando de obra (ex.: da lista de obras para a ficha dela).
   const goto = (screen, params = {}, obraDestino = null) => {
@@ -49,17 +47,28 @@ export default function Shell({ usuario, onSair }) {
   const ativoNaBarra = menu.barra.includes(doMenu) ? doMenu : 'mais'
   const p = { perfil, usuario, goto, params: route.params }
 
+  // Puxar para atualizar: recarrega as obras e remonta a tela, para os carregamentos dela
+  // rodarem de novo (sem recarregar a página). Se a pessoa já digitou algo nesta tela,
+  // não remonta: remontar jogaria fora o que está no formulário.
+  const [chaveTela, setChaveTela] = useState(0)
+  const chaveConteudo = `${obraId}-${telaAtual}-${JSON.stringify(route.params)}-${chaveTela}`
+  const digitouEm = useRef(null)
+  const atualizar = async () => {
+    const temDigitado = digitouEm.current === chaveConteudo
+    await recarregarObras()
+    if (!temDigitado) setChaveTela((c) => c + 1)
+  }
+
   let body
   switch (telaAtual) {
+    case 'inicio': body = <Inicio {...p} />; break
     case 'painel': body = <Painel {...p} />; break
     case 'hoje': body = <DiarioDia {...p} params={{ data: HOJE }} />; break
     case 'diario':
     case 'meusDiarios': body = <DiarioLista {...p} />; break
     case 'diarioDia': body = <DiarioDia {...p} />; break
     case 'cronograma': body = <Cronograma {...p} />; break
-    case 'planejamento': body = <Planejamento {...p} />; break
     case 'editarServico': body = <EditarServico {...p} />; break
-    case 'gestao': body = <Gestao {...p} />; break
     case 'tarefas': body = <Tarefas {...p} />; break
     case 'servicos': body = <Servicos {...p} />; break
     case 'contratados': body = <Contratados {...p} />; break
@@ -67,9 +76,7 @@ export default function Shell({ usuario, onSair }) {
     case 'medicoes': body = <Medicoes {...p} />; break
     case 'medicao': body = <MedicaoDetalhe {...p} />; break
     case 'pagamentos': body = <Pagamentos {...p} />; break
-    case 'avanco': body = <Avanco {...p} />; break
     case 'cotacoes': body = <Cotacoes {...p} />; break
-    case 'financeiro': body = <Financeiro {...p} />; break
     case 'evolucao': body = <Evolucao {...p} />; break
     case 'fotos': body = <Fotos {...p} />; break
     case 'obras': body = <Obras {...p} />; break
@@ -111,18 +118,18 @@ export default function Shell({ usuario, onSair }) {
         </div>
       </aside>
 
-      <main>
+      <PuxarParaAtualizar aoAtualizar={atualizar}>
         <header className="topo">
           <img className="topo-icone so-celular" src="/icone-mpa.png" alt="MPA Building" />
           <SeletorObra />
           <button className="btn-texto so-celular" onClick={onSair}>Sair</button>
         </header>
         {/* Trocar de obra remonta o conteúdo: nada da obra anterior sobra na tela. */}
-        <div key={`${obraId}-${telaAtual}-${JSON.stringify(route.params)}`}>
+        <div key={chaveConteudo} onInput={() => { digitouEm.current = chaveConteudo }}>
           {SUBTELAS[telaAtual] && <button className="btn-voltar" onClick={() => goto(doMenu)}>‹ Voltar para {TELAS[doMenu].titulo}</button>}
           <ErroDeTela>{body}</ErroDeTela>
         </div>
-      </main>
+      </PuxarParaAtualizar>
 
       <nav className="tabbar" aria-label="Navegação">
         {itensDaBarra(perfil, bloqueadas).map((t) => (

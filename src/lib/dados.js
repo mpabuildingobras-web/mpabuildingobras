@@ -29,6 +29,12 @@ export const USAR_MOCK = false
 const semBanco = () => Promise.resolve({ data: null, erro: 'O app não achou o banco: falta o arquivo .env.local com o endereço e a chave do Supabase.' })
 const escolher = (doMock, doBanco) => (USAR_MOCK ? doMock : supabase ? doBanco : semBanco)
 
+// O dia de hoje, no horário de Brasília. Com o banco, é a data de verdade; nos dados de exemplo,
+// continua a data fixa deles (03/11/2026), para as telas de exemplo fazerem sentido.
+// (Até 28/11/2026 o app inteiro usava a data fixa, também com o banco: o "hoje" ficava parado.)
+const hojeEmBrasilia = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
+export const HOJE = USAR_MOCK ? mock.HOJE : hojeEmBrasilia()
+
 let obraAtual = null
 let perfilAtual = null
 let nomeAtual = null

@@ -280,7 +280,7 @@ function Longo({ dados }) {
 
       {/* Computador: barras na linha do tempo. */}
       <div className="section so-computador">
-        <div className="lp-grafico" aria-label="Linha do tempo da obra">
+        <div className="lp-grafico" data-sem-puxar aria-label="Linha do tempo da obra">
           <div className="lp-linha lp-cab">
             <div className="lp-rot"><span className="label">Serviço</span></div>
             <div className="lp-trilho">
@@ -424,7 +424,7 @@ function Medio({ dados, recarregar }) {
       </div>
 
       <div className="section">
-        <div className="lk-quadro" style={{ '--n': semanas }}>
+        <div className="lk-quadro" data-sem-puxar style={{ '--n': semanas }}>
           {q.colunas.map((c, i) => {
             const naSemana = servicosDaSemana(servicos, c.semana)
             return (

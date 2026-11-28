@@ -127,8 +127,8 @@ conferir('o último sócio não perde o perfil', conferirUsuario({ id: 'u1', nom
 const salvo = (await salvarUsuario({ ...novo, telas_bloqueadas: ['meusDiarios'] })).data
 conferir('usuário novo vê só as obras marcadas', (await listarObras('auxiliar', salvo.id)).data.map((o) => o.codigo), ['CJF'])
 
-conferir('bloquear tira a tela do menu', menuDoUsuario('socio', ['financeiro']).mais.includes('financeiro'), false)
-conferir('tela bloqueada não abre', podeAbrir('socio', 'financeiro', ['financeiro']), false)
+conferir('bloquear tira a tela do menu', menuDoUsuario('socio', ['faturamento']).mais.includes('faturamento'), false)
+conferir('tela bloqueada não abre', podeAbrir('socio', 'faturamento', ['faturamento']), false)
 conferir('bloqueio não dá acesso além do perfil', podeAbrir('cliente', 'faturamento', []), false)
 conferir('bloqueada a tela inicial, abre a próxima', telaInicial('auxiliar', ['hoje']), 'meusDiarios')
 conferir('subtela segue a tela de origem', podeAbrir('auxiliar', 'diarioDia', ['hoje', 'meusDiarios']), false)

@@ -91,7 +91,7 @@ function Painel({ ev, obra, verGasto }) {
 
       <div className="section">
         <div className="section-head"><span className="label">Mês a mês</span></div>
-        <div className="panel ev-tabela-caixa">
+        <div className="panel ev-tabela-caixa" data-sem-puxar>
           <table className="ev-tabela">
             <thead>
               <tr>

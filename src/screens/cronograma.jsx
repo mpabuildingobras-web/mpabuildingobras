@@ -93,7 +93,7 @@ function Gantt({ dados, goto }) {
         </div>
       </div>
       <div className="section">
-        <div ref={rolagem} className={`gantt${dw < 16 ? ' compacto' : ''}`} style={{ '--dw': `${dw}px` }} tabIndex={0} aria-label="Gráfico de Gantt, role para os lados">
+        <div ref={rolagem} data-sem-puxar className={`gantt${dw < 16 ? ' compacto' : ''}`} style={{ '--dw': `${dw}px` }} tabIndex={0} aria-label="Gráfico de Gantt, role para os lados">
           <div className="g-inner" style={{ width: `calc(var(--lw) + var(--dw) * ${dias})` }}>
             <div className="g-row g-head">
               <div className="g-label"><span className="label">Serviço</span></div>
