@@ -111,7 +111,9 @@
     "responsavel_id",
     "meta_diaria_manual",
     "concluido_em",
-    "created_at"
+    "created_at",
+    "inicio_planejado",
+    "termino_planejado"
   ],
   "servicos_dependencias": [
     "id",

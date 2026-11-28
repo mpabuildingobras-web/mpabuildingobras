@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Carregando, Vazio, useCarregar } from '../components'
-import { HOJE, carregarCronograma, listarContratados } from '../lib/dados'
-import { calcularCascata, statusQueContam } from '../lib/cronograma'
+import { Carregando, Vazio, useAviso, useCarregar, useOcupado } from '../components'
+import { HOJE, carregarCronograma, listarContratados, salvarDatasDoCronograma } from '../lib/dados'
+import { calcularCascata, datasAutomaticas, prazoDaEtapa, problemaNasDatas, statusQueContam } from '../lib/cronograma'
 import { ddmm } from '../lib/formato'
 
 async function carregar() {
@@ -9,12 +9,163 @@ async function carregar() {
   return { data: { ...cr.data, contratados: fu.data }, erro: cr.erro ?? fu.erro }
 }
 
+// Duas abas: o gráfico (Gantt) e as Datas das etapas, onde a sócia põe o início e o término
+// planejados de cada etapa e o dia em que terminou. Sem datas ainda, abre direto em Datas.
 export function Cronograma({ goto }) {
   const estado = useCarregar(carregar)
+  const [aba, setAba] = useState(null)
+  const semDatas = estado.data && estado.data.servicos.length > 0 && !estado.data.servicos.some((s) => s.termino_planejado)
+  const abaAtual = aba ?? (semDatas ? 'datas' : 'grafico')
   return (
     <Carregando estado={estado}>
-      {estado.data && <Gantt dados={estado.data} goto={goto} />}
+      {estado.data && (
+        <>
+          {estado.data.servicos.length > 0 && (
+            <div className="seg seg-2 crono-abas" aria-label="Ver">
+              <button aria-pressed={abaAtual === 'grafico'} onClick={() => setAba('grafico')}>Gráfico</button>
+              <button aria-pressed={abaAtual === 'datas'} onClick={() => setAba('datas')}>Datas das etapas</button>
+            </div>
+          )}
+          {abaAtual === 'datas' && estado.data.servicos.length > 0
+            ? <DatasDasEtapas dados={estado.data} onSalvo={() => { estado.recarregar(); setAba('grafico') }} />
+            : <Gantt dados={estado.data} goto={goto} />}
+        </>
+      )}
     </Carregando>
+  )
+}
+
+const COR_PRAZO = { 'No prazo': 'green', Antecipado: 'green', Atrasado: 'red', 'Vai atrasar': 'amber', 'Sem data': 'gray' }
+export function TextoPrazo({ prazo }) {
+  if (!prazo || prazo.situacao === 'Sem data') return <span className="tag gray">Sem data planejada</span>
+  const d = prazo.dias ? ` ${prazo.dias} dia${prazo.dias > 1 ? 's' : ''} útil${prazo.dias > 1 ? 'eis' : ''}` : ''
+  const txt = prazo.situacao === 'Antecipado' ? `Antecipado${d}`
+    : prazo.situacao === 'Atrasado' ? `${prazo.concluido ? 'Terminou atrasado' : 'Atrasado'}${d}`
+    : prazo.situacao === 'Vai atrasar' ? `Vai atrasar${d}`
+    : prazo.concluido ? 'Terminou no prazo' : 'No prazo'
+  return <span className={`tag ${COR_PRAZO[prazo.situacao]}`}>{txt}</span>
+}
+
+// A tabela prática: uma linha por etapa, três datas. "Preencher com o automático" põe nas etapas
+// sem data o cálculo da cadeia (duração + de quem depende, a partir do início da obra).
+function DatasDasEtapas({ dados, onSalvo }) {
+  const { obra, servicos, execucoes } = dados
+  // O que os diários já dizem: etapa que chegou a 100% tem a data em que chegou.
+  const peloDiario = (() => {
+    try {
+      const c = calcularCascata({ servicos: servicos.map((s) => ({ ...s, concluido_em: null })), execucoes, obra, hoje: HOJE, contam: statusQueContam('socio') })
+      return Object.fromEntries(c.linhas.map((l) => [l.id, l.terminoReal]))
+    } catch { return {} }
+  })()
+  const inicial = () => Object.fromEntries(servicos.map((s) => [s.id, {
+    inicio_planejado: s.inicio_planejado ?? '', termino_planejado: s.termino_planejado ?? '', concluido_em: s.concluido_em ?? '',
+  }]))
+  const [datas, setDatas] = useState(inicial)
+  const [aviso, avisar] = useAviso()
+  const [salvando, rodar] = useOcupado()
+  const [erro, setErro] = useState('')
+
+  const muda = (id, campo, valor) => setDatas((d) => {
+    const s = servicos.find((x) => x.id === id)
+    const novo = { ...d[id], [campo]: valor }
+    // Mudou o início e o término está vazio: o término vem pela duração.
+    if (campo === 'inicio_planejado' && valor && !d[id].termino_planejado && s?.duracao) {
+      novo.termino_planejado = datasAutomaticas([{ ...s, deps: [] }], { data_inicio: valor })[s.id].termino
+    }
+    return { ...d, [id]: novo }
+  })
+
+  const preencher = () => {
+    let auto
+    try { auto = datasAutomaticas(servicos, obra) } catch (e) { setErro(e.message); return }
+    let n = 0
+    setDatas((d) => Object.fromEntries(Object.entries(d).map(([id, x]) => {
+      if (x.inicio_planejado || x.termino_planejado || !auto[id]) return [id, x]
+      n++
+      return [id, { ...x, inicio_planejado: auto[id].inicio, termino_planejado: auto[id].termino }]
+    })))
+    setTimeout(() => avisar(n ? 'Datas preenchidas pelo automático. Ajuste o que precisar e salve.' : 'Todas as etapas já têm data.'), 0)
+  }
+
+  const alteradas = servicos.filter((s) => {
+    const x = datas[s.id]
+    return (x.inicio_planejado || null) !== (s.inicio_planejado ?? null) || (x.termino_planejado || null) !== (s.termino_planejado ?? null)
+      || (x.concluido_em || null) !== (s.concluido_em ?? null)
+  })
+
+  const salvar = () => rodar(async () => {
+    setErro('')
+    const r = await salvarDatasDoCronograma(alteradas.map((s) => ({ id: s.id, nome: s.nome, ...datas[s.id] })))
+    if (r.erro) { setErro(r.erro); return }
+    avisar('Datas salvas.')
+    onSalvo()
+  })
+
+  const frentes = []
+  for (const s of servicos) {
+    let f = frentes.find((x) => x.frente === s.frente)
+    if (!f) { f = { frente: s.frente, itens: [] }; frentes.push(f) }
+    f.itens.push(s)
+  }
+
+  return (
+    <>
+      <div className="page-title">
+        <span className="label">Datas das etapas</span>
+        <h1>Quando cada etapa começa e termina</h1>
+        <p>Coloque o início e o término planejados. Quando a etapa acabar, marque o dia em "Terminou em": o app diz se foi no prazo, atrasado ou antecipado.</p>
+      </div>
+      <div className="section crono-acoes">
+        <button className="btn" onClick={preencher} disabled={salvando}>Preencher vazias com o automático</button>
+        <button className="btn btn-primary" onClick={salvar} disabled={salvando || alteradas.length === 0}>
+          {salvando ? 'Salvando…' : alteradas.length ? `Salvar ${alteradas.length} etapa${alteradas.length > 1 ? 's' : ''}` : 'Nada para salvar'}
+        </button>
+      </div>
+      {erro && <p className="acesso-erro" role="alert">{erro}</p>}
+      {frentes.map((f) => (
+        <div key={f.frente} className="section">
+          <div className="section-head"><span className="label">{f.frente || 'Sem frente'}</span></div>
+          {f.itens.map((s) => {
+            const x = datas[s.id]
+            const problema = problemaNasDatas(x, HOJE)
+            const diario = peloDiario[s.id]
+            const prazo = prazoDaEtapa({ planejado: x.termino_planejado || null, real: x.concluido_em || diario || null, hoje: HOJE })
+            return (
+              <div key={s.id} className="panel etapa-datas">
+                <div className="etapa-datas-topo">
+                  <span><b>{s.nome}</b><span className="label"> {s.duracao} dia{s.duracao > 1 ? 's' : ''} útil{s.duracao > 1 ? 'eis' : ''}</span></span>
+                  <TextoPrazo prazo={prazo} />
+                </div>
+                <div className="etapa-datas-campos">
+                  <label><span className="label">Início planejado</span>
+                    <input type="date" value={x.inicio_planejado} onChange={(e) => muda(s.id, 'inicio_planejado', e.target.value)} /></label>
+                  <label><span className="label">Término planejado</span>
+                    <input type="date" value={x.termino_planejado} onChange={(e) => muda(s.id, 'termino_planejado', e.target.value)} /></label>
+                  <label><span className="label">Terminou em</span>
+                    <span className="etapa-concluiu">
+                      <input type="date" value={x.concluido_em} max={HOJE} onChange={(e) => muda(s.id, 'concluido_em', e.target.value)} />
+                      {!x.concluido_em
+                        ? <button type="button" className="btn-texto" onClick={() => muda(s.id, 'concluido_em', HOJE)}>Hoje</button>
+                        : <button type="button" className="btn-texto" onClick={() => muda(s.id, 'concluido_em', '')}>Limpar</button>}
+                    </span></label>
+                </div>
+                {!x.concluido_em && diario && (
+                  <span className="label etapa-dica">Pelos diários, chegou a 100% em {ddmm(diario)}.{' '}
+                    <button type="button" className="btn-texto" onClick={() => muda(s.id, 'concluido_em', diario)}>Usar esta data</button></span>
+                )}
+                {problema && <span className="acesso-erro">{problema}</span>}
+              </div>
+            )
+          })}
+        </div>
+      ))}
+      <div className="section crono-acoes">
+        <button className="btn btn-primary btn-block" onClick={salvar} disabled={salvando || alteradas.length === 0}>
+          {salvando ? 'Salvando…' : alteradas.length ? `Salvar ${alteradas.length} etapa${alteradas.length > 1 ? 's' : ''}` : 'Nada para salvar'}
+        </button>
+      </div>
+      {aviso}
+    </>
   )
 }
 
@@ -148,6 +299,8 @@ function Gantt({ dados, goto }) {
                 <div><span className="label">Programar até</span><b className="num">{ddmm(s.limiteProgramar)}</b></div>
                 <div><span className="label">Limite de término</span><b className="num">{ddmm(s.limiteTermino)}</b></div>
               </div>
+              {s.termino_planejado && <span className="label">Planejado: {s.inicio_planejado ? ddmm(s.inicio_planejado) : '—'} a {ddmm(s.termino_planejado)}</span>}
+              <TextoPrazo prazo={s.prazo} />
               <span className="label">Depende de: {s.deps.length ? s.deps.map((d) => c.linhas.find((x) => x.id === d)?.nome).join(', ') : 'ninguém (primeiro da cadeia)'}</span>
               <button className="btn" onClick={() => goto('editarServico', { id: s.id })}>Editar serviço</button>
             </>

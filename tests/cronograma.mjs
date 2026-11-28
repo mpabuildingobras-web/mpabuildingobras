@@ -1,6 +1,6 @@
 // A cascata de prazos com os dados de exemplo da AP302 (critério de aceite do PRD-FRONTEND).
 import {
-  calcularCascata, diasUteisEntre, ehDiaUtil, ehFeriado, feriadosNacionais, ordenarCadeia, ordenarPorAtraso, somarDiasUteis,
+  calcularCascata, datasAutomaticas, diasUteisEntre, prazoDaEtapa, problemaNasDatas, ehDiaUtil, ehFeriado, feriadosNacionais, ordenarCadeia, ordenarPorAtraso, somarDiasUteis,
 } from '../src/lib/cronograma.js'
 import * as mock from '../src/lib/mockData.js'
 
@@ -75,6 +75,31 @@ try {
   ordenarCadeia([{ id: 'a', nome: 'Pintura', deps: ['b'] }, { id: 'b', nome: 'Reboco', deps: ['a'] }])
 } catch (e) { erro = e.message }
 conferir('ciclo é recusado nomeando os serviços', erro.includes('Pintura') && erro.includes('Reboco'), true)
+
+// ---- Datas planejadas pela sócia (28/11/2026) ----
+const obraT = { data_inicio: '2026-11-02', data_entrega: '2026-12-30' }
+const cadeiaT = [
+  { id: 'a', nome: 'Demolição', frente: 'F', duracao: 3, deps: [], prevista: 1 },
+  { id: 'b', nome: 'Reboco', frente: 'F', duracao: 5, deps: ['a'], prevista: 1 },
+  { id: 'c', nome: 'Elétrica', frente: 'F', duracao: 2, deps: [], prevista: 1 },
+]
+const auto = datasAutomaticas(cadeiaT, obraT)
+conferir('automático: 1ª etapa começa no 1º dia útil (02/11 é Finados → 03/11)', auto.a, { inicio: '2026-11-03', termino: '2026-11-05' })
+conferir('automático: quem depende começa no dia útil seguinte e dura a duração', auto.b, { inicio: '2026-11-06', termino: '2026-11-12' })
+conferir('automático: etapa sem dependência começa junto com a obra', auto.c.inicio, '2026-11-03')
+conferir('terminou no dia planejado = no prazo', prazoDaEtapa({ planejado: '2026-11-12', real: '2026-11-12', hoje: '2026-11-20' }), { situacao: 'No prazo', dias: 0, concluido: true })
+conferir('terminou 2 dias úteis depois = atrasado 2', prazoDaEtapa({ planejado: '2026-11-12', real: '2026-11-16', hoje: '2026-11-20' }), { situacao: 'Atrasado', dias: 2, concluido: true })
+conferir('terminou antes = antecipado', prazoDaEtapa({ planejado: '2026-11-12', real: '2026-11-10', hoje: '2026-11-20' }), { situacao: 'Antecipado', dias: 2, concluido: true })
+conferir('passou do término sem terminar = atrasado', prazoDaEtapa({ planejado: '2026-11-12', real: null, hoje: '2026-11-16' }).situacao, 'Atrasado')
+conferir('sem data planejada', prazoDaEtapa({ planejado: null, real: null, hoje: '2026-11-16' }).situacao, 'Sem data')
+conferir('término antes do início é recusado', problemaNasDatas({ inicio_planejado: '2026-11-10', termino_planejado: '2026-11-09' }, '2026-11-20'), 'O término vem antes do início.')
+conferir('conclusão no futuro é recusada', problemaNasDatas({ concluido_em: '2026-11-21' }, '2026-11-20'), 'A conclusão não pode ser depois de hoje.')
+const comDatas = cadeiaT.map((x) => (x.id === 'b' ? { ...x, inicio_planejado: '2026-11-09', termino_planejado: '2026-11-13' } : x))
+const ccDatas = calcularCascata({ servicos: comDatas, execucoes: [], obra: obraT, hoje: '2026-11-03' })
+const lb = ccDatas.linhas.find((x) => x.id === 'b')
+conferir('o limite da etapa passa a ser o término planejado', lb.limiteTermino, '2026-11-13')
+conferir('a etapa não começa antes do início planejado', lb.inicio, '2026-11-09')
+conferir('cascata devolve a situação do prazo', lb.prazo.situacao, 'No prazo')
 
 console.log(`${ok}/${tot} — cronograma`)
 process.exit(ok === tot ? 0 : 1)

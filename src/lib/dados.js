@@ -15,7 +15,7 @@
 // não estoura exceção: todo resultado é conferido aqui.
 import { conferirCamposLogin, erroDePorta } from './acesso.js'
 import { loginParaEmail, soDigitos } from './cpf.js'
-import { servicosDaCadeia } from './cronograma.js'
+import { problemaNasDatas, servicosDaCadeia } from './cronograma.js'
 import * as mockApi from './dadosMock.js'
 import { STATUS_DIARIO, pessoaNoDiario, pessoasDoDia, podeEditarDiario, problemaParaEnviar } from './diario.js'
 import { horaBR } from './formato.js'
@@ -217,6 +217,21 @@ export const carregarCronograma = escolher(mockApi.carregarCronograma, async () 
   return resposta({ obra: o.data, servicos: servicosDaCadeia(s.data), execucoes: e.data })
 })
 
+// Datas da aba "Datas das etapas" do cronograma: início e término planejados e o dia em que
+// terminou. Só sócio; grava só as etapas que mudaram (uma por vez, todas juntas).
+export const salvarDatasDoCronograma = escolher(mockApi.salvarDatasDoCronograma, async (etapas) => {
+  if (!ehSocio()) return recusa('Só sócio muda o cronograma.')
+  for (const e of etapas) {
+    const problema = problemaNasDatas(e, HOJE)
+    if (problema) return recusa(`${e.nome}: ${problema}`)
+  }
+  const r = await Promise.all(etapas.map((e) => supabase.from('servicos')
+    .update({ inicio_planejado: e.inicio_planejado || null, termino_planejado: e.termino_planejado || null, concluido_em: e.concluido_em || null })
+    .eq('id', e.id).eq('obra_id', obraAtual)))
+  const erro = r.find((x) => x.error)?.error
+  return erro ? falha(erro) : resposta(true)
+})
+
 // Junta o diário do banco com os nomes dos serviços e dos contratados (os dois do banco).
 function montarDiario({ diarios_equipe: equipe = [], diarios_execucoes: execucoes = [], fotos = [], ...d }, servicos, contratados = []) {
   const pessoa = (cid) => contratados.find((c) => c.id === cid)
@@ -396,7 +411,7 @@ function porOrdem(a, b) {
 
 // obraId null = todas as obras que a pessoa vê (só nas bases de sócio).
 async function lerServicos(obraId) {
-  let qs = supabase.from('servicos').select('id, obra_id, numero_item, nome, unidade, tipo, percentual, forma_medicao, quantidade_prevista, observacao, aditivo, duracao_dias, responsavel_id, concluido_em, frentes(nome, ordem)')
+  let qs = supabase.from('servicos').select('id, obra_id, numero_item, nome, unidade, tipo, percentual, forma_medicao, quantidade_prevista, observacao, aditivo, duracao_dias, responsavel_id, concluido_em, inicio_planejado, termino_planejado, frentes(nome, ordem)')
   let qd = supabase.from('servicos_dependencias').select('servico_id, depende_de_id')
   if (obraId) { qs = qs.eq('obra_id', obraId); qd = qd.eq('obra_id', obraId) }
   const [s, d] = await Promise.all([qs, qd])

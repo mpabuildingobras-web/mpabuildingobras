@@ -1164,3 +1164,18 @@ label.foto-add.ocupado { opacity: .6; cursor: progress; }
 .proposta-form legend { padding: 0 6px; color: var(--ink); }
 .tarefa-apagar { margin-left: auto; border: 0; background: none; color: var(--slate); padding: 2px 4px; cursor: pointer; display: inline-flex; }
 .tarefa-apagar:hover { color: var(--red-ink); }
+
+/* ---------- Cronograma (28/11, noite): abas e as Datas das etapas ---------- */
+.crono-abas { margin: 8px 32px 12px; max-width: 420px; }
+@media (max-width: 640px) { .crono-abas { margin: 8px 16px 12px; } }
+.etapa-dica { display: block; margin-top: 8px; }
+.crono-acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.etapa-datas { margin-bottom: 10px; padding: 14px 16px; }
+.etapa-datas-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+.etapa-datas-campos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.etapa-datas-campos label { display: grid; gap: 4px; }
+.etapa-datas-campos input[type="date"] { width: 100%; min-width: 0; }
+.etapa-concluiu { display: flex; gap: 6px; align-items: center; }
+.etapa-concluiu input { flex: 1; }
+@media (max-width: 640px) { .etapa-datas-campos { grid-template-columns: 1fr 1fr; } .etapa-datas-campos label:last-child { grid-column: 1 / -1; } }
+.tag.gray { background: var(--line-soft, #eee); color: var(--slate, #666); }

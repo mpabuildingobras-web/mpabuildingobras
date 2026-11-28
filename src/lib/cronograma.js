@@ -93,7 +93,9 @@ export function ordenarCadeia(servicos) {
 }
 
 // ---------- A cascata ----------
-// servicos:  [{ id, nome, frente, duracao, deps: [ids], prevista, concluido_em? }]
+// servicos:  [{ id, nome, frente, duracao, deps: [ids], prevista, concluido_em?, inicio_planejado?, termino_planejado? }]
+// As datas planejadas (preenchidas pela sócia na aba Datas) valem como o limite de cada etapa;
+// sem elas, o limite sai da cadeia, contando de trás para frente a partir da entrega.
 // execucoes: [{ servico_id, data, quantidade, status }]  (status = do diário)
 // contam:    status de diário que valem para quem está vendo (sócio: Enviado+Aprovado; cliente: Aprovado)
 export function calcularCascata({ servicos, execucoes, obra, hoje, contam = statusQueContam('socio') }) {
@@ -131,7 +133,8 @@ export function calcularCascata({ servicos, execucoes, obra, hoje, contam = stat
     const lf = suc.length
       ? somarDiasUteis(suc.map((x) => limite.get(x).ls).sort()[0], -1)
       : proximoUtilAntes(obra.data_entrega)
-    limite.set(id, { lf, ls: somarDiasUteis(lf, -(s.duracao - 1)) })
+    const lfFinal = s.termino_planejado ?? lf
+    limite.set(id, { lf: lfFinal, ls: s.inicio_planejado ?? somarDiasUteis(lfFinal, -(s.duracao - 1)) })
   }
 
   // De frente para trás: previsão a partir de hoje e do que já foi feito.
@@ -146,7 +149,7 @@ export function calcularCascata({ servicos, execucoes, obra, hoje, contam = stat
       const base = (s.deps ?? []).length
         ? somarDiasUteis(s.deps.map((d) => prev.get(d).termino).sort().at(-1), 1)
         : proximoUtil(obra.data_inicio)
-      inicio = maior(base, hojeUtil)
+      inicio = maior(s.inicio_planejado ? maior(base, proximoUtil(s.inicio_planejado)) : base, hojeUtil)
     }
     let termino
     if (r.terminoReal) termino = r.terminoReal
@@ -174,6 +177,7 @@ export function calcularCascata({ servicos, execucoes, obra, hoje, contam = stat
       : folga <= 3 ? 'amber' : 'green'
     return {
       ...s, ...r, ...p,
+      prazo: prazoDaEtapa({ planejado: s.termino_planejado, real: r.terminoReal, previsto: p.termino, hoje }),
       limiteTermino: l.lf, limiteProgramar: l.ls,
       folga, diasAtraso, limitePassouSemComecar, metaDia, situacao, cor, concluido,
     }
@@ -185,6 +189,43 @@ export function calcularCascata({ servicos, execucoes, obra, hoje, contam = stat
     previsaoEntrega: previsao,
     diasAtrasoEntrega: Math.max(0, diasUteisEntre(obra.data_entrega, previsao)),
   }
+}
+
+// Terminou (ou vai terminar) no prazo planejado? Conta em dias úteis.
+// { situacao: 'No prazo' | 'Atrasado' | 'Antecipado' | 'Vai atrasar' | 'Sem data', dias, concluido }
+export function prazoDaEtapa({ planejado, real, previsto, hoje }) {
+  if (!planejado) return { situacao: 'Sem data', dias: 0, concluido: !!real }
+  if (real) {
+    const d = diasUteisEntre(planejado, real)
+    return { situacao: d > 0 ? 'Atrasado' : d < 0 ? 'Antecipado' : 'No prazo', dias: Math.abs(d), concluido: true }
+  }
+  if (paraNum(hoje) > paraNum(planejado)) return { situacao: 'Atrasado', dias: diasUteisEntre(planejado, hoje), concluido: false }
+  if (previsto && paraNum(previsto) > paraNum(planejado)) return { situacao: 'Vai atrasar', dias: diasUteisEntre(planejado, previsto), concluido: false }
+  return { situacao: 'No prazo', dias: 0, concluido: false }
+}
+
+// O cronograma automático: cada etapa começa no dia útil seguinte ao fim da última de quem
+// depende (a primeira, no início da obra) e dura a sua duração em dias úteis. Serve para
+// preencher as datas planejadas, que a sócia depois ajusta. Devolve { id: { inicio, termino } }.
+export function datasAutomaticas(servicos, obra) {
+  const porId = new Map(servicos.map((s) => [s.id, s]))
+  const datas = {}
+  for (const id of ordenarCadeia(servicos)) {
+    const s = porId.get(id)
+    const deps = (s.deps ?? []).filter((d) => datas[d])
+    const inicio = deps.length
+      ? somarDiasUteis(deps.map((d) => datas[d].termino).sort().at(-1), 1)
+      : proximoUtil(obra.data_inicio)
+    datas[id] = { inicio, termino: somarDiasUteis(inicio, Math.max(1, s.duracao ?? 1) - 1) }
+  }
+  return datas
+}
+
+// Confere as datas de uma etapa antes de gravar. Devolve o texto do problema ou null.
+export function problemaNasDatas({ inicio_planejado: i, termino_planejado: t, concluido_em: c }, hoje) {
+  if (i && t && paraNum(t) < paraNum(i)) return 'O término vem antes do início.'
+  if (c && paraNum(c) > paraNum(hoje)) return 'A conclusão não pode ser depois de hoje.'
+  return null
 }
 
 // A entrega num sábado ou domingo vale como a sexta anterior.

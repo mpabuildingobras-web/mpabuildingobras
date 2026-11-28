@@ -9,7 +9,7 @@
 import { conferirLogin } from './acesso.js'
 import { conferirCotacao } from './compras.js'
 import { emailDoCpf } from './cpf.js'
-import { servicosDaCadeia } from './cronograma.js'
+import { problemaNasDatas, servicosDaCadeia } from './cronograma.js'
 import { problemaDaFoto } from './fotos.js'
 import { STATUS_DIARIO, pessoaNoDiario, pessoasDoDia, podeEditarDiario, problemaParaEnviar } from './diario.js'
 import { conferirCusto, conferirDiario, conferirServico, impedimentoParaExcluir, lerNumero, proximoNumeroItem } from './lancamentos.js'
@@ -98,6 +98,20 @@ export async function carregarCronograma() {
   const [{ data: obra }, { data: servicos }, { data: execucoes }] =
     await Promise.all([buscarObraAtual(), listarServicos(), listarExecucoes()])
   return { data: { obra, servicos: servicosDaCadeia(servicos), execucoes }, erro: null }
+}
+
+export function salvarDatasDoCronograma(etapas) {
+  if (!ehSocio()) return recusa('Só sócio muda o cronograma.')
+  for (const e of etapas) {
+    const problema = problemaNasDatas(e, mock.HOJE)
+    if (problema) return recusa(`${e.nome}: ${problema}`)
+  }
+  for (const e of etapas) {
+    const s = daObra(mock.servicos).find((x) => x.id === e.id)
+    if (!s) return recusa('Serviço não encontrado nesta obra.')
+    Object.assign(s, { inicio_planejado: e.inicio_planejado || null, termino_planejado: e.termino_planejado || null, concluido_em: e.concluido_em || null })
+  }
+  return resposta(true)
 }
 
 export function buscarDiario(id) {
