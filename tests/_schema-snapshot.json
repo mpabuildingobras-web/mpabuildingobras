@@ -176,5 +176,64 @@
     "percentual",
     "valor",
     "created_at"
+  ],
+  "contratados": [
+    "id",
+    "nome",
+    "funcao",
+    "tipo",
+    "empresa",
+    "ativo",
+    "demonstracao",
+    "created_at"
+  ],
+  "tarefas": [
+    "id",
+    "obra_id",
+    "titulo",
+    "responsavel",
+    "prazo",
+    "prioridade",
+    "status",
+    "created_at"
+  ],
+  "cotacoes": [
+    "id",
+    "obra_id",
+    "titulo",
+    "status",
+    "escolhida",
+    "created_at"
+  ],
+  "cotacoes_propostas": [
+    "id",
+    "obra_id",
+    "cotacao_id",
+    "fornecedor",
+    "valor",
+    "prazo",
+    "condicoes",
+    "ordem",
+    "created_at"
+  ],
+  "cotacoes_comentarios": [
+    "id",
+    "obra_id",
+    "cotacao_id",
+    "autor",
+    "profile_id",
+    "texto",
+    "created_at"
+  ],
+  "custos": [
+    "id",
+    "obra_id",
+    "data",
+    "descricao",
+    "categoria",
+    "valor",
+    "pago",
+    "contratado_id",
+    "created_at"
   ]
 }

@@ -5,7 +5,7 @@
 //   (o cronograma como foi planejado, a partir do início da obra, sem os atrasos).
 // - Executado: cada lançamento de diário que conta para quem olha vale
 //   valor do serviço × quantidade ÷ quantidade prevista, no dia do diário.
-// - Gasto: os custos lançados no Financeiro, no dia do custo.
+// - Gasto: os custos lançados em Custos da obra, no dia do custo.
 // - O item percentual (Gestão de obra) acompanha os outros: entra como um fator sobre tudo.
 import { calcularCascata, ehDiaUtil, statusQueContam } from './cronograma.js'
 

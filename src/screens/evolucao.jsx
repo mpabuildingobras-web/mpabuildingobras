@@ -115,7 +115,7 @@ function Painel({ ev, obra, verGasto }) {
         </div>
         <p className="ev-nota">
           {verGasto
-            ? 'Previsto: o valor do estudo distribuído pelo cronograma planejado. Executado: o que os diários enviados e aprovados mostram feito. Gasto: os custos lançados no Financeiro.'
+            ? 'Previsto: o valor do estudo distribuído pelo cronograma planejado. Executado: o que os diários enviados e aprovados mostram feito. Gasto: os custos lançados em Custos da obra.'
             : 'Previsto: o valor da obra distribuído pelo cronograma planejado. Executado: o que já foi feito, pelos diários aprovados.'}
         </p>
       </div>

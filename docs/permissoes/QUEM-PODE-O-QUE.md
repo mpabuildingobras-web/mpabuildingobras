@@ -196,6 +196,8 @@ Mudar uma permissão é mudar, de uma vez: este quadro, o JSON, o `src/lib/permi
 - 28/11/2026 · Manuela · O sócio cria o acesso pelo próprio app (tela Usuários): nome, CPF e senha provisória; a pessoa entra com o CPF. O sócio também troca a senha de quem esqueceu e pode excluir o acesso de quem nunca lançou nada (antes: só bloquear); quem já lançou continua sendo bloqueado. Continua sem cadastro aberto: só sócio cria login. Obra se exclui só sem diário; diário, só antes de aprovado (como já estava no quadro).
 
 - 28/11/2026 · Manuela · Medições no banco, pelo modelo da planilha de medição dela: o sócio lança o % de cada item do orçamento (100%, 10%...) e fica o saldo; a medição fechada vira conta a pagar do cliente (com vencimento) e conta a receber dos sócios, de todas as obras. Entra a obra de demonstração, que não entra em nenhuma soma dos sócios.
+- 28/11/2026 · Manuela · Volta ao menu dos sócios a tela de custos, agora chamada "Custos da obra": cada gasto pode dizer de qual contratado é, e a soma por pessoa aparece na obra. Continua só sócio; o cliente nunca vê custo.
+- 28/11/2026 · Manuela · Contratados, tarefas, compras, custos e fotos passam a ficar gravados no banco, com as mesmas regras do quadro (nenhuma permissão mudou). As fotos ficam numa pasta privada: só abre quem pode ver aquele diário.
 
 ## Em aberto
 

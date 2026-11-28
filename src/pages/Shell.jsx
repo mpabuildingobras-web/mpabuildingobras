@@ -15,6 +15,7 @@ import { DiarioDia, DiarioLista } from '../screens/diario'
 import { EditarServico } from '../screens/editarServico'
 import { Evolucao } from '../screens/evolucao'
 import { Faturamento } from '../screens/faturamento'
+import { Financeiro } from '../screens/financeiro'
 import { Fotos } from '../screens/fotos'
 import { Inicio } from '../screens/inicio'
 import { Mais } from '../screens/mais'
@@ -86,6 +87,7 @@ export default function Shell({ usuario, onSair }) {
     case 'perfil': body = <Perfil {...p} onSair={onSair} />; break
     case 'mais': body = <Mais menu={menu} goto={goto} />; break
     case 'faturamento': body = <Faturamento {...p} />; break
+    case 'financeiro': body = <Financeiro {...p} />; break
     default: body = null
   }
 

@@ -266,7 +266,7 @@ export const cotacoes = [
 
 export const custos = [
   { id: 'k1', obra_id: OBRA_AP302, data: '2026-10-10', descricao: 'Mão de obra — quinzena 1', categoria: 'Mão de obra', valor: 6200, pago: true },
-  { id: 'k2', obra_id: OBRA_AP302, data: '2026-10-24', descricao: 'Mão de obra — quinzena 2', categoria: 'Mão de obra', valor: 5800, pago: true },
+  { id: 'k2', obra_id: OBRA_AP302, data: '2026-10-24', descricao: 'Mão de obra — quinzena 2', categoria: 'Mão de obra', valor: 5800, pago: true, contratado_id: 'f4' },
   { id: 'k3', obra_id: OBRA_AP302, data: '2026-10-08', descricao: 'Tubos e conexões', categoria: 'Material', valor: 1340, pago: true },
   { id: 'k4', obra_id: OBRA_AP302, data: '2026-10-27', descricao: 'Perfis e placas de gesso', categoria: 'Material', valor: 980, pago: false },
   { id: 'k5', obra_id: OBRA_AP302, data: '2026-09-30', descricao: 'Caçamba de entulho', categoria: 'Equipamento', valor: 450, pago: true },

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Carregando, Icon, Titulo, Vazio, useAviso, useCarregar, useOcupado } from '../components'
 import {
   HOJE, aprovarDiario, buscarDiario, buscarDiarioDoDia, carregarCronograma, devolverDiario,
-  enviarDiario, excluirDiario, listarContratados, listarDiarios, salvarDiario,
+  enviarDiario, enviarFoto, excluirDiario, excluirFoto, listarContratados, listarDiarios, salvarDiario,
 } from '../lib/dados'
 import { calcularCascata, statusQueContam } from '../lib/cronograma'
 import { ACOES_DIARIO, STATUS_DIARIO, acoesDoDiario, botoesDePercentual, obraAceitaDiario, pedeAcao } from '../lib/diario'
@@ -118,12 +118,14 @@ function Formulario({ perfil, dados, data, goto, recarregar }) {
     ...lancamentos, [sid]: { servico_id: sid, quantidade: '', qtd_pessoas: '', descricao: '', ...lancamentos[sid], [campo]: valor },
   })
 
+  const doQueEstaNaTela = () => ({
+    id: diario?.id, data: d.data, clima_manha: clima[0], clima_tarde: clima[1], ocorrencias, equipe, atividades,
+    lancamentos: Object.values(lancamentos),
+  })
+
   // Grava tudo o que está na tela e, se houver, faz o próximo passo (enviar, aprovar).
   const salvar = (ok, depois) => rodar(async () => {
-    const r = await salvarDiario({
-      id: diario?.id, data: d.data, clima_manha: clima[0], clima_tarde: clima[1], ocorrencias, equipe, atividades,
-      lancamentos: Object.values(lancamentos),
-    })
+    const r = await salvarDiario(doQueEstaNaTela())
     if (r.erros) { setErros(r.erros); avisar('Confira os campos destacados.'); return }
     if (r.erro) { avisar(r.erro); return }
     setErros({})
@@ -132,6 +134,35 @@ function Formulario({ perfil, dados, data, goto, recarregar }) {
       if (passo.erro) { avisar(passo.erro); return }
     }
     avisar(ok)
+    recarregar()
+  })
+
+  // Foto precisa do diário gravado: se ainda é novo, salva primeiro o que está na tela.
+  const porFotos = (arquivos) => rodar(async () => {
+    const lista = [...(arquivos ?? [])]
+    if (!lista.length) return
+    let id = diario?.id
+    if (!id) {
+      const r = await salvarDiario(doQueEstaNaTela())
+      if (r.erros) { setErros(r.erros); avisar('Confira os campos destacados antes de pôr fotos.'); return }
+      if (r.erro) { avisar(r.erro); return }
+      id = r.data.id
+    }
+    let enviadas = 0
+    for (const arquivo of lista) {
+      const r = await enviarFoto(id, arquivo)
+      if (r.erro) { avisar(enviadas ? `${enviadas} foto(s) enviada(s). A seguinte não foi: ${r.erro}` : r.erro); recarregar(); return }
+      enviadas++
+    }
+    avisar(enviadas === 1 ? 'Foto enviada.' : `${enviadas} fotos enviadas.`)
+    recarregar()
+  })
+
+  const tirarFoto = (f) => rodar(async () => {
+    if (!window.confirm('Apagar esta foto?')) return
+    const r = await excluirFoto(f.id)
+    if (r.erro) { avisar(r.erro); return }
+    avisar('Foto apagada.')
     recarregar()
   })
 
@@ -247,11 +278,19 @@ function Formulario({ perfil, dados, data, goto, recarregar }) {
       <div className="section">
         <div className="section-head"><span className="label" style={{ color: 'var(--ink)' }}>Fotos</span><span className="label">{d.fotos.length}</span></div>
         <div className="fotos">
-          {d.fotos.map((f) => <div key={f.id} className="foto"><span>{f.legenda}</span></div>)}
+          {d.fotos.map((f) => (
+            <div key={f.id} className={`foto${f.src ? ' com-imagem' : ''}`}>
+              {f.src && <a href={f.src} target="_blank" rel="noreferrer" aria-label="Abrir a foto"><img src={f.src} alt={f.legenda || 'Foto do diário'} loading="lazy" /></a>}
+              {f.legenda && <span>{f.legenda}</span>}
+              {!somenteLeitura && <button type="button" className="foto-tirar" aria-label="Apagar foto" onClick={() => tirarFoto(f)} disabled={salvando}>×</button>}
+            </div>
+          ))}
           {!somenteLeitura && (
-            <button className="foto-add" onClick={() => avisar('A câmera entra junto com o armazenamento de fotos (Etapa 7).')}>
-              <Icon nome="camera" tamanho={28} />Tirar foto
-            </button>
+            <label className={`foto-add${salvando ? ' ocupado' : ''}`}>
+              <input type="file" accept="image/*" multiple hidden disabled={salvando}
+                onChange={(e) => { porFotos(e.target.files); e.target.value = '' }} />
+              <Icon nome="camera" tamanho={28} />{salvando ? 'Enviando…' : 'Pôr foto'}
+            </label>
           )}
         </div>
       </div>

@@ -7,8 +7,10 @@
 // PERFIL: o recorte por perfil imita o que a RLS vai fazer no banco (auxiliar não recebe
 // valor nenhum; cliente só recebe o aprovado e nunca custo).
 import { conferirLogin } from './acesso.js'
+import { conferirCotacao } from './compras.js'
 import { emailDoCpf } from './cpf.js'
 import { servicosDaCadeia } from './cronograma.js'
+import { problemaDaFoto } from './fotos.js'
 import { STATUS_DIARIO, pessoaNoDiario, pessoasDoDia, podeEditarDiario, problemaParaEnviar } from './diario.js'
 import { conferirCusto, conferirDiario, conferirServico, impedimentoParaExcluir, lerNumero, proximoNumeroItem } from './lancamentos.js'
 import * as mock from './mockData.js'
@@ -287,6 +289,14 @@ export function mudarStatusTarefa(id, status) {
   return resposta(t)
 }
 
+export function excluirTarefa(id) {
+  if (!ehSocio()) return recusa('Só sócio apaga tarefa.')
+  const i = mock.tarefas.findIndex((x) => x.id === id)
+  if (i < 0) return recusa('Tarefa não encontrada.')
+  mock.tarefas.splice(i, 1)
+  return resposta(true)
+}
+
 // ---------- Planejamento: subatividades (só sócios; por enquanto só nos dados de exemplo) ----------
 export function listarSubatividades() {
   return resposta(ehSocio() ? daObra(mock.subatividades).map((x) => ({ ...x })) : [])
@@ -405,6 +415,25 @@ export function listarFotos() {
   return resposta(lista.sort((a, b) => b.data.localeCompare(a.data)))
 }
 
+// Nos dados de exemplo a foto fica só na memória do navegador (some ao recarregar).
+export async function enviarFoto(diarioId, arquivo, legenda = '') {
+  if (!ehSocio() && perfilAtual !== 'auxiliar') return recusa('Cliente só vê as fotos.')
+  if (!diarioId) return recusa('Salve o diário antes de pôr fotos.')
+  const problema = problemaDaFoto(arquivo)
+  if (problema) return recusa(problema)
+  const nova = { id: novoId('p'), diario_id: diarioId, servico_id: null, legenda: legenda.trim(), src: URL.createObjectURL(arquivo) }
+  mock.fotos.push(nova)
+  return resposta(nova)
+}
+
+export function excluirFoto(id) {
+  if (!ehSocio() && perfilAtual !== 'auxiliar') return recusa('Cliente só vê as fotos.')
+  const i = mock.fotos.findIndex((f) => f.id === id)
+  if (i < 0) return recusa('Esta foto não pode mais ser apagada.')
+  mock.fotos.splice(i, 1)
+  return resposta(true)
+}
+
 // ---------- Dinheiro ----------
 // Estudo de viabilidade importado (lib/importarEstudo.js) vira o orçamento da obra atual:
 // cada serviço da planilha vira um serviço do Cronograma (medido em %, 5 dias úteis, um depois do outro,
@@ -508,6 +537,38 @@ export function listarCotacoes() {
   return resposta(daObra(mock.cotacoes).filter((q) => !ehCliente() || q.status !== 'Em cotação'))
 }
 
+export function criarCotacao({ titulo, propostas = [] }) {
+  if (!ehSocio()) return recusa('Só sócio monta cotação.')
+  if (!obraAtual) return recusa('Escolha uma obra antes.')
+  const r = conferirCotacao({ titulo, propostas })
+  if (r.erro) return recusa(r.erro)
+  const nova = {
+    id: novoId('q'), obra_id: obraAtual, titulo: titulo.trim(), status: 'Em cotação', escolhida: null,
+    propostas: r.propostas.map((p) => [p.fornecedor, p.valor, p.prazo ?? '', p.condicoes ?? '']), comentarios: [],
+  }
+  mock.cotacoes.unshift(nova)
+  return resposta(nova)
+}
+
+export function mudarStatusCotacao(id, status, escolhida = null) {
+  if (!ehSocio()) return recusa('Só sócio muda a cotação.')
+  const q = daObra(mock.cotacoes).find((x) => x.id === id)
+  if (!q) return recusa('Cotação não encontrada nesta obra.')
+  if (status === 'Escolhido' && !escolhida) return recusa('Escolha o fornecedor.')
+  q.status = status
+  if (status === 'Escolhido') q.escolhida = escolhida
+  if (status === 'Em cotação' || status === 'Aguardando cliente') q.escolhida = null
+  return resposta(true)
+}
+
+export function excluirCotacao(id) {
+  if (!ehSocio()) return recusa('Só sócio apaga cotação.')
+  const q = daObra(mock.cotacoes).find((x) => x.id === id)
+  if (!q || q.status !== 'Em cotação') return recusa('Só se apaga cotação que ainda não foi enviada ao cliente.')
+  mock.cotacoes.splice(mock.cotacoes.indexOf(q), 1)
+  return resposta(true)
+}
+
 // O comentário é o registro da aprovação do cliente: ninguém edita nem apaga depois.
 export function comentarCotacao(id, autor, texto) {
   if (perfilAtual !== 'socio' && perfilAtual !== 'cliente') return recusa('Sem permissão para comentar.')
@@ -519,8 +580,9 @@ export function comentarCotacao(id, autor, texto) {
   return resposta(q)
 }
 
+const comNome = (k) => ({ ...k, contratado: mock.contratados.find((c) => c.id === k.contratado_id)?.nome ?? '' })
 export function listarCustos() {
-  return resposta(ehSocio() ? [...daObra(mock.custos)].sort((a, b) => b.data.localeCompare(a.data)) : [])
+  return resposta(ehSocio() ? [...daObra(mock.custos)].sort((a, b) => b.data.localeCompare(a.data)).map(comNome) : [])
 }
 
 export function salvarCusto(dados) {
@@ -529,7 +591,7 @@ export function salvarCusto(dados) {
   if (dados.id && !daObra(mock.custos).some((k) => k.id === dados.id)) return recusa('Este custo não é desta obra.')
   const r = conferirCusto(dados)
   if (!r.ok) return Promise.resolve({ data: null, erro: 'Confira os campos.', erros: r.erros })
-  const campos = { data: dados.data, descricao: dados.descricao.trim(), categoria: dados.categoria, valor: r.valor, pago: !!dados.pago }
+  const campos = { data: dados.data, descricao: dados.descricao.trim(), categoria: dados.categoria, valor: r.valor, pago: !!dados.pago, contratado_id: dados.contratado_id || null }
   const existente = daObra(mock.custos).find((k) => k.id === dados.id)
   if (existente) { Object.assign(existente, campos); return resposta(existente) }
   const novo = { ...campos, id: novoId('k'), obra_id: obraAtual }

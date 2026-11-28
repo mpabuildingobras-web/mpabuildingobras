@@ -5,8 +5,9 @@
 // (diários, equipe do dia, lançamentos e fotos) e, desde 24/11/2026, dos SERVIÇOS e do ORÇAMENTO
 // (frentes, serviços, dependências, valores ENG., custos MO e quantitativo do estudo importado).
 // Desde 28/11/2026 a tela de Usuários também (criar acesso e trocar senha passam pela função
-// "usuarios" do servidor). O resto (contratados, tarefas, medições, custos lançados) ainda vem dos
-// dados de exemplo em dadosMock.js, até a vez de cada módulo.
+// "usuarios" do servidor), as MEDIÇÕES e, desde 28/11/2026 (tarde), CONTRATADOS, TAREFAS,
+// COMPRAS (cotações), CUSTOS DA OBRA e o ARQUIVO DAS FOTOS (pasta privada "fotos" no Storage).
+// Só o planejamento (fora do menu) ainda vem dos dados de exemplo em dadosMock.js.
 //
 // MULTI-OBRA: as telas não passam obra_id; toda consulta daqui filtra pela obra atual.
 // Sem obra escolhida, as listas voltam vazias, nunca com tudo.
@@ -20,7 +21,11 @@ import { STATUS_DIARIO, pessoaNoDiario, pessoasDoDia, podeEditarDiario, problema
 import { horaBR } from './formato.js'
 import { conferirDiario, conferirServico, impedimentoParaExcluir, lerNumero, proximoNumeroItem } from './lancamentos.js'
 import * as mock from './mockData.js'
+import { caminhoDaFoto, encolherFoto, problemaDaFoto, VALIDADE_DO_LINK } from './fotos.js'
+import { conferirCusto } from './lancamentos.js'
 import { conferirObra } from './obras.js'
+import { conferirCotacao } from './compras.js'
+import { conferirTarefa } from './tarefas.js'
 import { SENHA_MINIMA, conferirUsuario } from './usuarios.js'
 import { supabase } from './supabase.js'
 
@@ -207,9 +212,9 @@ export const carregarCronograma = escolher(mockApi.carregarCronograma, async () 
   return resposta({ obra: o.data, servicos: servicosDaCadeia(s.data), execucoes: e.data })
 })
 
-// Junta o diário do banco com os nomes dos serviços (banco) e dos prestadores (ainda no mock).
-function montarDiario({ diarios_equipe: equipe = [], diarios_execucoes: execucoes = [], fotos = [], ...d }, servicos) {
-  const pessoa = (cid) => mock.contratados.find((c) => c.id === cid)
+// Junta o diário do banco com os nomes dos serviços e dos contratados (os dois do banco).
+function montarDiario({ diarios_equipe: equipe = [], diarios_execucoes: execucoes = [], fotos = [], ...d }, servicos, contratados = []) {
+  const pessoa = (cid) => contratados.find((c) => c.id === cid)
   return {
     ...d,
     enviado_as: horaBR(d.enviado_em),
@@ -229,13 +234,15 @@ function montarDiario({ diarios_equipe: equipe = [], diarios_execucoes: execucoe
 
 export const buscarDiario = escolher(mockApi.buscarDiario, async (id) => {
   if (!obraAtual) return resposta(null)
-  const servicos = await lerServicos(obraAtual)
-  if (servicos.erro) return servicos
+  const [servicos, pessoas] = await Promise.all([lerServicos(obraAtual), lerContratados()])
+  if (servicos.erro || pessoas.erro) return recusa(servicos.erro ?? pessoas.erro)
   const { data, error } = await supabase.from('diarios')
-    .select('id, obra_id, data, status, qtd_pessoas, clima_manha, clima_tarde, ocorrencias, comentario_devolucao, enviado_por, enviado_em, diarios_equipe(contratado_id, atividade, ordem), diarios_execucoes(servico_id, quantidade, qtd_pessoas, descricao), fotos(id, servico_id, url, legenda)')
+    .select('id, obra_id, data, status, qtd_pessoas, clima_manha, clima_tarde, ocorrencias, comentario_devolucao, enviado_por, enviado_em, diarios_equipe(contratado_id, atividade, ordem), diarios_execucoes(servico_id, quantidade, qtd_pessoas, descricao), fotos(id, servico_id, url, legenda, created_by)')
     .eq('id', id).eq('obra_id', obraAtual).maybeSingle()
   if (error) return falha(error)
-  return resposta(data && visivel(data) ? montarDiario(data, servicos.data) : null)
+  if (!data || !visivel(data)) return resposta(null)
+  data.fotos = await comLink(data.fotos ?? [])
+  return resposta(montarDiario(data, servicos.data, pessoas.data))
 })
 
 export const buscarDiarioDoDia = escolher(mockApi.buscarDiarioDoDia, async (data) => {
@@ -320,10 +327,54 @@ export const listarFotos = escolher(mockApi.listarFotos, async () => {
   if (servicos.erro) return servicos
   const { data, error } = await supabase.from('fotos').select('id, diario_id, servico_id, url, legenda, diarios(data, status)').eq('obra_id', obraAtual)
   if (error) return falha(error)
-  return resposta(data
+  const lista = data
     .filter((f) => visivel(f.diarios))
     .map(({ diarios: d, ...f }) => ({ ...f, data: d.data, servico: servicos.data.find((s) => s.id === f.servico_id)?.nome ?? '' }))
-    .sort((a, b) => b.data.localeCompare(a.data)))
+    .sort((a, b) => b.data.localeCompare(a.data))
+  return resposta(await comLink(lista))
+})
+
+// A pasta é privada: cada foto ganha um link que vale 1 hora (um pedido só para a lista toda).
+// Foto antiga, sem arquivo (url vazia), continua aparecendo só com a legenda.
+async function comLink(fotos) {
+  const caminhos = fotos.map((f) => f.url).filter(Boolean)
+  if (!caminhos.length) return fotos
+  const { data } = await supabase.storage.from('fotos').createSignedUrls(caminhos, VALIDADE_DO_LINK)
+  const link = Object.fromEntries((data ?? []).filter((x) => x.signedUrl).map((x) => [x.path, x.signedUrl]))
+  return fotos.map((f) => ({ ...f, src: link[f.url] ?? null }))
+}
+
+// Encolhe a foto no aparelho, guarda o arquivo na pasta da obra e cria a linha em fotos.
+// Se a linha não gravar, o arquivo enviado é apagado (não fica arquivo solto pagando espaço).
+export const enviarFoto = escolher(mockApi.enviarFoto, async (diarioId, arquivo, legenda = '') => {
+  if (!ehSocio() && perfilAtual !== 'auxiliar') return recusa('Cliente só vê as fotos.')
+  if (!obraAtual || !diarioId) return recusa('Salve o diário antes de pôr fotos.')
+  const problema = problemaDaFoto(arquivo)
+  if (problema) return recusa(problema)
+  let blob
+  try { blob = await encolherFoto(arquivo) } catch (e) { return recusa(e.message) }
+  const caminho = caminhoDaFoto(obraAtual, diarioId, crypto.randomUUID(), blob.type)
+  const { error: erroArquivo } = await supabase.storage.from('fotos').upload(caminho, blob, { contentType: blob.type, upsert: false })
+  if (erroArquivo) return recusa(`A foto não subiu: ${erroArquivo.message}. Nada foi salvo.`)
+  const { data, error } = await supabase.from('fotos')
+    .insert({ obra_id: obraAtual, diario_id: diarioId, url: caminho, legenda: legenda.trim() || null })
+    .select('id').single()
+  if (error) {
+    await supabase.storage.from('fotos').remove([caminho])
+    return falha(error)
+  }
+  return resposta(data)
+})
+
+// Sai o arquivo e a linha. As regras do banco dizem quem pode (sócio antes de aprovar; auxiliar
+// só as dele, antes de enviar).
+export const excluirFoto = escolher(mockApi.excluirFoto, async (id) => {
+  if (!ehSocio() && perfilAtual !== 'auxiliar') return recusa('Cliente só vê as fotos.')
+  const { data, error } = await supabase.from('fotos').delete().eq('id', id).eq('obra_id', obraAtual).select('url')
+  if (error) return falha(error)
+  if (!data.length) return recusa('Esta foto não pode mais ser apagada.')
+  if (data[0].url) await supabase.storage.from('fotos').remove([data[0].url])
+  return resposta(true)
 })
 
 // ---------- Serviços e orçamento (banco desde 24/11/2026) ----------
@@ -552,11 +603,12 @@ export const definirPrestadorDoServico = escolher(mockApi.definirPrestadorDoServ
 // ---------- Consultas que juntam obras: só sócio, uma consulta por tabela (nunca obra a obra) ----------
 export const buscarBaseFaturamento = escolher(mockApi.buscarBaseFaturamento, async () => {
   if (!ehSocio()) return resposta([])
-  const [o, e, s, v, m] = await Promise.all([
+  const [o, e, s, v, m, k] = await Promise.all([
     listarObras('socio'), lerExecucoes(null), lerServicos(null), lerValores(null, true),
     supabase.from('medicoes').select(COLUNAS_MEDICAO),
+    supabase.from('custos').select('obra_id, valor'),
   ])
-  if (m.error) return falha(m.error)
+  if (m.error || k.error) return falha(m.error ?? k.error)
   const erro = o.erro ?? e.erro ?? s.erro ?? v.erro
   if (erro) return recusa(erro)
   const medicoes = m.data.map(lerMedicao)
@@ -567,27 +619,202 @@ export const buscarBaseFaturamento = escolher(mockApi.buscarBaseFaturamento, asy
     servicos: servicosDaCadeia(s.data.filter((x) => x.obra_id === obra.id)),
     execucoes: e.data.filter((x) => x.obra_id === obra.id),
     medicoes: medicoes.filter((x) => x.obra_id === obra.id),
-    custos: mock.custos.filter((k) => k.obra_id === obra.id),
+    custos: k.data.filter((x) => x.obra_id === obra.id).map((x) => ({ ...x, valor: Number(x.valor) })),
   })))
 })
 
 export const buscarBaseGestao = escolher(mockApi.buscarBaseGestao, async () => {
   if (!ehSocio()) return resposta([])
-  const [o, e, d, s] = await Promise.all([
+  const [o, e, d, s, t, q] = await Promise.all([
     listarObras('socio'), lerExecucoes(null),
     supabase.from('diarios').select('id, obra_id, data, status, qtd_pessoas'),
     lerServicos(null),
+    supabase.from('tarefas').select(COLUNAS_TAREFA),
+    supabase.from('cotacoes').select('id, obra_id, titulo, status, escolhida'),
   ])
-  if (d.error) return falha(d.error)
+  if (d.error || t.error || q.error) return falha(d.error ?? t.error ?? q.error)
   if (o.erro || e.erro || s.erro) return recusa(o.erro ?? e.erro ?? s.erro)
   return resposta(o.data.map((obra) => ({
     obra,
     servicos: servicosDaCadeia(s.data.filter((x) => x.obra_id === obra.id)),
     execucoes: e.data.filter((x) => x.obra_id === obra.id),
     diarios: d.data.filter((x) => x.obra_id === obra.id),
-    tarefas: mock.tarefas.filter((t) => t.obra_id === obra.id),
-    cotacoes: mock.cotacoes.filter((q) => q.obra_id === obra.id),
+    tarefas: t.data.filter((x) => x.obra_id === obra.id),
+    cotacoes: q.data.filter((x) => x.obra_id === obra.id),
   })))
+})
+
+// ---------- Contratados (banco desde 28/11/2026) ----------
+// A equipe é da empresa, sem obra_id. O cliente não recebe a lista (a RLS só deixa ele ler quem
+// aparece num diário aprovado da obra dele, e o app usa isso só para pôr o nome no diário).
+// Os contratados marcados como demonstração só aparecem na obra de demonstração.
+const COLUNAS_CONTRATADO = 'id, nome, funcao, tipo, empresa, ativo, demonstracao'
+async function lerContratados() {
+  const { data, error } = await supabase.from('contratados').select(COLUNAS_CONTRATADO).order('nome')
+  if (error) return falha(error)
+  return resposta(data.map((c) => ({ ...c, funcao: c.funcao ?? '', empresa: c.empresa ?? '' })))
+}
+
+export const listarContratados = escolher(mockApi.listarContratados, async () => {
+  if (ehCliente()) return resposta([])
+  const [r, o] = await Promise.all([lerContratados(), buscarObraAtual()])
+  if (r.erro) return r
+  const naDemonstracao = !!o.data?.demonstracao
+  return resposta(r.data.filter((c) => c.ativo !== false && (naDemonstracao || !c.demonstracao)))
+})
+
+export const salvarContratado = escolher(mockApi.salvarContratado, async (dados) => {
+  if (!ehSocio()) return recusa('Só sócio cadastra contratados.')
+  if (!dados.nome || dados.nome.trim().length < 2) return recusa('Digite o nome.')
+  const campos = {
+    nome: dados.nome.trim(), funcao: dados.funcao?.trim() || null, empresa: dados.empresa?.trim() || null,
+    tipo: dados.tipo === 'Funcionário' ? 'Funcionário' : 'Prestador',
+  }
+  const consulta = dados.id
+    ? supabase.from('contratados').update(campos).eq('id', dados.id)
+    : supabase.from('contratados').insert(campos)
+  const { data, error } = await consulta.select(COLUNAS_CONTRATADO).single()
+  return error ? falha(error) : resposta(data)
+})
+
+// ---------- Custos da obra (banco desde 28/11/2026; só sócios) ----------
+// O gasto real: diária, material, frete. Pode dizer de qual contratado é (pagamento da equipe),
+// e é isso que desconta do líquido no Faturamento e vira a linha do gasto na Evolução.
+const COLUNAS_CUSTO = 'id, obra_id, data, descricao, categoria, valor, pago, contratado_id, contratados(nome)'
+const lerCusto = ({ contratados: c, ...k }) => ({ ...k, valor: Number(k.valor), contratado: c?.nome ?? '' })
+
+export const listarCustos = escolher(mockApi.listarCustos, async () => {
+  if (!ehSocio() || !obraAtual) return resposta([])
+  const { data, error } = await supabase.from('custos').select(COLUNAS_CUSTO).eq('obra_id', obraAtual).order('data', { ascending: false })
+  return error ? falha(error) : resposta(data.map(lerCusto))
+})
+
+export const salvarCusto = escolher(mockApi.salvarCusto, async (dados) => {
+  if (!ehSocio()) return recusa('Só sócio lança custo.')
+  if (!obraAtual) return recusa('Escolha uma obra antes de lançar custo.')
+  const r = conferirCusto(dados)
+  if (!r.ok) return { data: null, erro: 'Confira os campos.', erros: r.erros }
+  const campos = {
+    data: dados.data, descricao: dados.descricao.trim(), categoria: dados.categoria, valor: r.valor,
+    pago: !!dados.pago, contratado_id: dados.contratado_id || null,
+  }
+  const consulta = dados.id
+    ? supabase.from('custos').update(campos).eq('id', dados.id).eq('obra_id', obraAtual)
+    : supabase.from('custos').insert({ ...campos, obra_id: obraAtual })
+  const { data, error } = await consulta.select(COLUNAS_CUSTO)
+  if (error) return falha(error)
+  return data.length ? resposta(lerCusto(data[0])) : recusa('Este custo não é desta obra.')
+})
+
+export const excluirCusto = escolher(mockApi.excluirCusto, async (id) => {
+  if (!ehSocio()) return recusa('Só sócio exclui custo.')
+  const { data, error } = await supabase.from('custos').delete().eq('id', id).eq('obra_id', obraAtual).select('id')
+  if (error) return falha(error)
+  return data.length ? resposta(true) : recusa('Custo não encontrado nesta obra.')
+})
+
+// ---------- Tarefas (banco desde 28/11/2026; só sócios) ----------
+const COLUNAS_TAREFA = 'id, obra_id, titulo, responsavel, prazo, prioridade, status'
+
+export const listarTarefas = escolher(mockApi.listarTarefas, async () => {
+  if (!ehSocio() || !obraAtual) return resposta([])
+  const { data, error } = await supabase.from('tarefas').select(COLUNAS_TAREFA).eq('obra_id', obraAtual)
+  return error ? falha(error) : resposta(data)
+})
+
+// Comparativo explícito: a pessoa pediu para ver todas as obras, e cada tarefa diz de qual é.
+export const listarTarefasDeTodasAsObras = escolher(mockApi.listarTarefasDeTodasAsObras, async () => {
+  if (!ehSocio()) return resposta([])
+  const { data, error } = await supabase.from('tarefas').select(`${COLUNAS_TAREFA}, obras(codigo)`)
+  if (error) return falha(error)
+  return resposta(data.map(({ obras: o, ...t }) => ({ ...t, obra_codigo: o?.codigo ?? '' })))
+})
+
+export const criarTarefa = escolher(mockApi.criarTarefa, async (dados) => {
+  if (!ehSocio()) return recusa('Só sócio cria tarefa.')
+  const r = conferirTarefa(dados)
+  if (!r.ok) return { data: null, erro: 'Confira os campos.', erros: r.erros }
+  const { data, error } = await supabase.from('tarefas').insert({
+    obra_id: dados.obra_id, titulo: dados.titulo.trim(), responsavel: dados.responsavel, prazo: dados.prazo,
+    prioridade: dados.prioridade ?? 'Média', status: 'Pendente',
+  }).select(COLUNAS_TAREFA).single()
+  return error ? falha(error) : resposta(data)
+})
+
+export const mudarStatusTarefa = escolher(mockApi.mudarStatusTarefa, async (id, status) => {
+  if (!ehSocio()) return recusa('Só sócio altera tarefa.')
+  const { data, error } = await supabase.from('tarefas').update({ status }).eq('id', id).select(COLUNAS_TAREFA)
+  if (error) return falha(error)
+  return data.length ? resposta(data[0]) : recusa('Tarefa não encontrada.')
+})
+
+export const excluirTarefa = escolher(mockApi.excluirTarefa, async (id) => {
+  if (!ehSocio()) return recusa('Só sócio apaga tarefa.')
+  const { data, error } = await supabase.from('tarefas').delete().eq('id', id).select('id')
+  if (error) return falha(error)
+  return data.length ? resposta(true) : recusa('Tarefa não encontrada.')
+})
+
+// ---------- Compras: cotações (banco desde 28/11/2026) ----------
+// O sócio monta o quadro de concorrência; o cliente só vê depois de enviado (status diferente de
+// "Em cotação", na RLS) e aprova num comentário. Comentário ninguém edita nem apaga pelo app.
+// A tela recebe o mesmo formato de antes: propostas [fornecedor, valor, prazo, condições] e
+// comentários [autor, dd/mm, texto].
+const COLUNAS_COTACAO = 'id, obra_id, titulo, status, escolhida, created_at, cotacoes_propostas(id, fornecedor, valor, prazo, condicoes, ordem), cotacoes_comentarios(id, autor, texto, created_at)'
+const ddmmDe = (quando) => new Date(quando).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' })
+const lerCotacao = ({ cotacoes_propostas: p = [], cotacoes_comentarios: c = [], ...q }) => ({
+  ...q,
+  propostas: [...p].sort((a, b) => a.ordem - b.ordem).map((x) => [x.fornecedor, Number(x.valor), x.prazo ?? '', x.condicoes ?? '']),
+  comentarios: [...c].sort((a, b) => a.created_at.localeCompare(b.created_at)).map((x) => [x.autor, ddmmDe(x.created_at), x.texto]),
+})
+
+export const listarCotacoes = escolher(mockApi.listarCotacoes, async () => {
+  if (perfilAtual === 'auxiliar' || !obraAtual) return resposta([])
+  const { data, error } = await supabase.from('cotacoes').select(COLUNAS_COTACAO).eq('obra_id', obraAtual).order('created_at', { ascending: false })
+  return error ? falha(error) : resposta(data.map(lerCotacao))
+})
+
+// Cria a cotação com as propostas (ela nasce "Em cotação": o cliente ainda não vê).
+export const criarCotacao = escolher(mockApi.criarCotacao, async ({ titulo, propostas = [] }) => {
+  if (!ehSocio()) return recusa('Só sócio monta cotação.')
+  if (!obraAtual) return recusa('Escolha uma obra antes.')
+  const r = conferirCotacao({ titulo, propostas })
+  if (r.erro) return recusa(r.erro)
+  const { data, error } = await supabase.from('cotacoes').insert({ obra_id: obraAtual, titulo: titulo.trim() }).select('id').single()
+  if (error) return falha(error)
+  const { error: erroP } = await supabase.from('cotacoes_propostas')
+    .insert(r.propostas.map((p, i) => ({ ...p, cotacao_id: data.id, obra_id: obraAtual, ordem: i })))
+  if (erroP) {
+    await supabase.from('cotacoes').delete().eq('id', data.id)
+    return falha(erroP)
+  }
+  return resposta(data)
+})
+
+// Enviar ao cliente, marcar o escolhido (com o fornecedor) e marcar comprado.
+export const mudarStatusCotacao = escolher(mockApi.mudarStatusCotacao, async (id, status, escolhida = null) => {
+  if (!ehSocio()) return recusa('Só sócio muda a cotação.')
+  if (status === 'Escolhido' && !escolhida) return recusa('Escolha o fornecedor.')
+  const campos = { status, ...(status === 'Escolhido' ? { escolhida } : {}), ...(status === 'Em cotação' || status === 'Aguardando cliente' ? { escolhida: null } : {}) }
+  const { data, error } = await supabase.from('cotacoes').update(campos).eq('id', id).eq('obra_id', obraAtual).select('id')
+  if (error) return falha(error)
+  return data.length ? resposta(true) : recusa('Cotação não encontrada nesta obra.')
+})
+
+export const excluirCotacao = escolher(mockApi.excluirCotacao, async (id) => {
+  if (!ehSocio()) return recusa('Só sócio apaga cotação.')
+  const { data, error } = await supabase.from('cotacoes').delete().eq('id', id).eq('obra_id', obraAtual).select('id')
+  if (error) return falha(error)
+  return data.length ? resposta(true) : recusa('Só se apaga cotação que ainda não foi enviada ao cliente.')
+})
+
+export const comentarCotacao = escolher(mockApi.comentarCotacao, async (id, autor, texto) => {
+  if (!ehSocio() && !ehCliente()) return recusa('Sem permissão para comentar.')
+  if (!texto || !texto.trim()) return recusa('Escreva o comentário.')
+  const { error } = await supabase.from('cotacoes_comentarios')
+    .insert({ cotacao_id: id, obra_id: obraAtual, autor: autor || nomeAtual || 'Sem nome', texto: texto.trim() })
+  if (error) return error.code === '42501' ? recusa('Esta cotação não está aberta para comentário.') : falha(error)
+  return resposta(true)
 })
 
 // ---------- Usuários (banco desde 28/11/2026) ----------
@@ -689,16 +916,28 @@ export const excluirUsuario = escolher(mockApi.excluirUsuario, async (id) => {
 
 export const excluirObra = escolher(mockApi.excluirObra, async (id) => {
   if (!ehSocio()) return recusa('Só sócio exclui obra.')
-  return chamarFuncaoUsuarios({ acao: 'excluir_obra', id })
+  const { data: fotos } = await supabase.from('fotos').select('url').eq('obra_id', id)
+  const r = await chamarFuncaoUsuarios({ acao: 'excluir_obra', id })
+  if (!r.erro) await apagarArquivos(fotos)
+  return r
 })
 
 // Diário: o sócio apaga enquanto não foi aprovado (RLS); equipe, lançamentos e fotos saem junto.
 export const excluirDiario = escolher(mockApi.excluirDiario, async (id) => {
   if (!ehSocio()) return recusa('Só sócio exclui diário.')
+  const { data: fotos } = await supabase.from('fotos').select('url').eq('diario_id', id).eq('obra_id', obraAtual)
   const { data, error } = await supabase.from('diarios').delete().eq('id', id).eq('obra_id', obraAtual).select('id')
   if (error) return falha(error)
-  return data.length ? resposta({ id }) : recusa('Diário aprovado não se exclui.')
+  if (!data.length) return recusa('Diário aprovado não se exclui.')
+  await apagarArquivos(fotos)
+  return resposta({ id })
 })
+
+// Arquivos das fotos que saíram junto com o diário ou a obra (se falhar, só sobra arquivo solto).
+async function apagarArquivos(fotos) {
+  const caminhos = (fotos ?? []).map((f) => f.url).filter(Boolean)
+  for (let i = 0; i < caminhos.length; i += 100) await supabase.storage.from('fotos').remove(caminhos.slice(i, i + 100))
+}
 
 // ---------- Medições ao cliente (banco desde 28/11/2026) ----------
 // Regras em lib/medicoes.js; no banco, um gatilho trava os itens de medição fechada e não deixa

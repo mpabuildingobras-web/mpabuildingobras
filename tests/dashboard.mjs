@@ -84,7 +84,9 @@ const telasDe = (p) => [...MENUS[p].barra, ...MENUS[p].mais]
 conferir('sócio começa no Início', telaInicial('socio'), 'inicio')
 conferir('cliente começa no Início', telaInicial('cliente'), 'inicio')
 conferir('Início é a tela inicial de sócio e cliente', [PERFIS.socio.inicio, PERFIS.cliente.inicio], ['inicio', 'inicio'])
-conferir('saíram do menu: Gestão, Financeiro, Planejamento', ['gestao', 'financeiro', 'planejamento'].filter((t) => telasDe('socio').includes(t)), [])
+conferir('saíram do menu: Gestão e Planejamento', ['gestao', 'planejamento'].filter((t) => telasDe('socio').includes(t)), [])
+conferir('Custos da obra voltou para o sócio', telasDe('socio').includes('financeiro'), true)
+conferir('cliente não vê Custos', telasDe('cliente').includes('financeiro'), false)
 conferir('auxiliar não tem o Início', podeAbrir('auxiliar', 'inicio'), false)
 
 console.log(`${ok}/${tot} — dashboard`)

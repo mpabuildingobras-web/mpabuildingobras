@@ -27,7 +27,7 @@ export const TELAS = {
   receber: { titulo: 'Contas a receber', curto: 'Receber', icone: 'pagamento' },
   faturamento: { titulo: 'Faturamento', curto: 'Faturam.', icone: 'pagamento' },
   cotacoes: { titulo: 'Compras', curto: 'Compras', icone: 'compras' },
-  financeiro: { titulo: 'Financeiro da obra', curto: 'Financeiro', icone: 'fin' },
+  financeiro: { titulo: 'Custos da obra', curto: 'Custos', icone: 'fin' },
   evolucao: { titulo: 'Evolução da obra', curto: 'Evolução', icone: 'fin' },
   fotos: { titulo: 'Fotos', curto: 'Fotos', icone: 'foto' },
   obras: { titulo: 'Obras', curto: 'Obras', icone: 'obra' },
@@ -40,10 +40,10 @@ export const TELAS = {
 // mais  = o resto, que no computador aparece direto no menu lateral.
 export const MENUS = {
   socio: {
-    // Dashboard geral na tela inicial; Gestão de Obras, Financeiro da obra e Planejamento saíram do menu
-    // (pedido da sócia em 28/11/2026). O código delas continua no projeto, para voltar se precisar.
+    // Dashboard geral na tela inicial; Gestão de Obras e Planejamento saíram do menu (pedido da sócia
+    // em 28/11/2026; o código continua no projeto). O Financeiro voltou no mesmo dia como "Custos da obra".
     barra: ['inicio', 'diario', 'cronograma', 'tarefas'],
-    mais: ['painel', 'receber', 'medicoes', 'evolucao', 'orcamento', 'servicos', 'contratados', 'cotacoes', 'faturamento', 'fotos', 'obras', 'usuarios', 'perfil'],
+    mais: ['painel', 'receber', 'medicoes', 'evolucao', 'orcamento', 'servicos', 'contratados', 'cotacoes', 'financeiro', 'faturamento', 'fotos', 'obras', 'usuarios', 'perfil'],
   },
   auxiliar: {
     barra: ['hoje', 'meusDiarios', 'perfil'],

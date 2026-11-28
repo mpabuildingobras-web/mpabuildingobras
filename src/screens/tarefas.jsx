@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Carregando, Titulo, Vazio, useAviso, useCarregar, useOcupado } from '../components'
-import { HOJE, criarTarefa, listarTarefas, listarTarefasDeTodasAsObras, listarUsuarios, mudarStatusTarefa } from '../lib/dados'
+import { Carregando, Icon, Titulo, Vazio, useAviso, useCarregar, useOcupado } from '../components'
+import { HOJE, criarTarefa, excluirTarefa, listarTarefas, listarTarefasDeTodasAsObras, listarUsuarios, mudarStatusTarefa } from '../lib/dados'
 import { dataBR } from '../lib/formato'
 import { useObra } from '../lib/ObraContext'
 import { PRIORIDADES, agruparTarefas, estaAtrasada } from '../lib/tarefas'
@@ -22,6 +22,14 @@ export function Tarefas() {
   const alternar = async (t) => {
     const { erro } = await mudarStatusTarefa(t.id, t.status === 'Concluída' ? 'Pendente' : 'Concluída')
     if (erro) return avisar(erro)
+    estado.recarregar()
+  }
+
+  const apagar = async (t) => {
+    if (!window.confirm(`Apagar a tarefa "${t.titulo}"?`)) return
+    const { erro } = await excluirTarefa(t.id)
+    if (erro) return avisar(erro)
+    avisar('Tarefa apagada.')
     estado.recarregar()
   }
 
@@ -70,6 +78,7 @@ export function Tarefas() {
                         {estaAtrasada(t, HOJE) && <span className="tag solid-red">Atrasada</span>}
                         {t.status === 'Em andamento' && <span className="tag amber">Em andamento</span>}
                         {t.status !== 'Concluída' && <span className={`tag ${COR_PRIORIDADE[t.prioridade]}`}>{t.prioridade}</span>}
+                        <button type="button" className="tarefa-apagar" aria-label={`Apagar: ${t.titulo}`} onClick={() => apagar(t)}><Icon nome="lixeira" tamanho={16} /></button>
                       </div>
                     </div>
                   </div>
