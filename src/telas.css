@@ -1084,3 +1084,11 @@ button.item:hover { box-shadow: 0 2px 4px rgba(22, 22, 22, .04), 0 10px 24px rgb
 @media (max-width: 899px) {
   .side-sair { display: none; }
 }
+
+/* Usuários: recado do acesso criado e troca de senha (28/11/2026) */
+.usu-recado { padding: 18px; display: grid; gap: 10px; justify-items: start; border-left: 4px solid var(--green); }
+.usu-recado pre { margin: 0; width: 100%; white-space: pre-wrap; font: 500 14.5px/1.5 var(--sans); background: var(--paper); border-radius: 12px; padding: 12px 14px; }
+.usu-login { margin: 6px 0 0; font-weight: 700; }
+.usu-senha { border-top: 1px solid var(--line-soft); padding-top: 14px; margin-top: 6px; display: grid; gap: 6px; }
+.usu-senha-linha { display: flex; gap: 8px; flex-wrap: wrap; }
+.usu-senha-linha input { flex: 1; min-width: 200px; }

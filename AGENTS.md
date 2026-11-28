@@ -170,6 +170,7 @@ Nota de passagem entre conversas: atualize ou apague esta seção ao retomar.
 - Tela inicial nova `inicio` (`lib/dashboard.js`, `screens/inicio.jsx`, testes em `tests/dashboard.mjs`). Sócio: todas as obras (previsto × realizado físico, anel, atrasos, diários para aprovar, pessoas hoje) e a lista Atenção. Cliente: só a obra dele, só o aprovado, sem valores.
 - Saíram do menu (pedido da sócia): Gestão de Obras (virou o Início), Financeiro da obra e Planejamento. O código ficou; para voltar, é recolocar em `MENUS` (`lib/menus.js`) e no `Shell.jsx`. O Avanço do cliente virou o Início dele; o Painel do dia foi para Mais.
 - Corrigido: `HOJE` vinha fixo (03/11/2026) também com o banco. Agora `lib/dados.js` usa a data de Brasília quando `USAR_MOCK` é false.
+- Acessos pelo app (28/11): a tela Usuários grava no banco. Acesso novo = nome, CPF e senha provisória; a pessoa entra com o CPF (vira o e-mail de login `CPF@cpf.mpabuilding.com.br`, `lib/cpf.js`). Criar login e trocar senha de outra pessoa passam pela Edge Function `usuarios` (`supabase/functions/usuarios`, publicada pelo conector em 28/11), que confere se quem pede é sócio ativo; a chave de administrador só existe lá. Continua sem cadastro aberto.
 - 26/11: 2 obras fictícias no banco (AP101 e CASA02, cliente "Cliente Demonstração"), para demonstração. Apagar quando a sócia pedir.
 
 **24/11/2026: visual novo, Evolução da obra, importação do estudo, serviços e orçamento no banco**

@@ -1,16 +1,20 @@
 // Cadastro de quem entra no app e o que cada um acessa. Só sócios.
+// Acesso novo nasce com nome, CPF e senha provisória (28/11/2026): a pessoa entra com o CPF.
+import { cpfDoEmail, cpfValido, soDigitos } from './cpf.js'
 export const ROLES = ['socio', 'auxiliar', 'cliente']
 export const ROTULO_ROLE = { socio: 'Sócio', auxiliar: 'Auxiliar', cliente: 'Cliente', pendente: 'Aguardando liberação' }
 
-const emailValido = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e ?? '').trim())
+export const SENHA_MINIMA = 8
 
 // O perfil é o teto de acesso; as telas só restringem dentro dele (ver lib/menus.js).
 export function conferirUsuario(dados, existentes) {
   const erros = {}
   if (!dados.nome || dados.nome.trim().length < 3) erros.nome = 'Digite o nome.'
-  if (!emailValido(dados.email)) erros.email = 'Digite um e-mail válido.'
-  const repetido = existentes.some((u) => u.id !== dados.id && u.email.toLowerCase() === String(dados.email).trim().toLowerCase())
-  if (repetido) erros.email = 'Já existe um usuário com este e-mail.'
+  if (!dados.id) {
+    if (!cpfValido(dados.cpf)) erros.cpf = 'Confira o CPF: os números não batem.'
+    else if (existentes.some((u) => cpfDoEmail(u.email) === soDigitos(dados.cpf))) erros.cpf = 'Já existe um acesso com este CPF.'
+    if (!dados.senha || dados.senha.length < SENHA_MINIMA) erros.senha = `A senha precisa de pelo menos ${SENHA_MINIMA} caracteres.`
+  }
   if (!ROLES.includes(dados.role)) erros.role = 'Escolha o perfil.'
   if (dados.role !== 'socio' && (dados.obras ?? []).length === 0) erros.obras = 'Escolha pelo menos uma obra.'
   const outroSocio = existentes.some((u) => u.id !== dados.id && u.role === 'socio')

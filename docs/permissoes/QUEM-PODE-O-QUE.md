@@ -55,7 +55,7 @@ Regras que valem para todo o app:
 | Documentos da obra | Ver | pode | · | · |
 | Documentos da obra | Criar, editar e apagar | pode | · | · |
 | Usuários | Ver a lista | pode | · | · |
-| Usuários | Criar login, liberar, mudar perfil, obras e telas, bloquear · Ninguém mexe em si mesmo | pode | · | · |
+| Usuários | Criar login (CPF e senha provisória), liberar, mudar perfil, obras e telas, bloquear, trocar a senha · Ninguém mexe em si mesmo | pode | · | · |
 | Usuários | Apagar · Não se apaga: bloqueia | · | · | · |
 | Usuários | Meu perfil: ver e mudar o nome · O sócio muda o de qualquer pessoa | pode | só os dele | só os dele |
 | Contratados | Ver nome e função · O cliente não abre a tela: vê só nome e atividade de quem trabalhou na obra dele, no diário aprovado | pode | só ver | · |
@@ -191,6 +191,8 @@ Mudar uma permissão é mudar, de uma vez: este quadro, o JSON, o `src/lib/permi
 - 24/11/2026 · Manuela · Entra a Evolução da obra (cronograma físico-financeiro): o sócio vê previsto × executado × gasto, com estouro ou economia projetados; o cliente vê só o previsto × executado da obra dele, em valor e em %, pelos diários aprovados, sem custo. A Curva ABC ficou de fora, por decisão dela.
 
 - 24/11/2026 · Manuela · O cliente volta a ver o Orçamento, mas só o valor ENG. de cada etapa e o total; o custo MO continua só dos sócios (no banco, servicos_custos só sócio). Serviços, orçamento e quantitativo passam a morar no banco; o orçamento nasce da importação do Estudo de Viabilidade (modelo Vita Belle).
+
+- 28/11/2026 · Manuela · O sócio cria o acesso pelo próprio app (tela Usuários): nome, CPF e senha provisória; a pessoa entra com o CPF. O sócio também troca a senha de quem esqueceu. Continua sem cadastro aberto: só sócio cria login. Nenhum perfil ganhou ou perdeu ação.
 
 ## Em aberto
 

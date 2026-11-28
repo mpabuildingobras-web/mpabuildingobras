@@ -117,12 +117,15 @@ definirPerfil('socio')
 conferir('não comenta em cotação de outra obra', (await comentarCotacao('q1', 'Ana', 'oi')).erro !== null, true)
 
 // ---------- Usuários: o perfil é o teto ----------
-const novo = { nome: 'Pedro Silva', email: 'pedro@exemplo.com', role: 'auxiliar', obras: [OBRA_CJF] }
+const novo = { nome: 'Pedro Silva', cpf: '111.444.777-35', senha: 'provisoria1', role: 'auxiliar', obras: [OBRA_CJF] }
 conferir('usuário completo passa', conferirUsuario(novo, usuarios).ok, true)
-conferir('e-mail repetido não passa', conferirUsuario({ ...novo, email: 'ANA@exemplo.com' }, usuarios).erros.email, 'Já existe um usuário com este e-mail.')
+conferir('CPF com dígito errado não passa', conferirUsuario({ ...novo, cpf: '111.444.777-00' }, usuarios).erros.cpf, 'Confira o CPF: os números não batem.')
+conferir('CPF repetido não passa', conferirUsuario({ ...novo, cpf: '529.982.247-25' }, usuarios).erros.cpf, 'Já existe um acesso com este CPF.')
+conferir('senha provisória curta não passa', Object.keys(conferirUsuario({ ...novo, senha: '123' }, usuarios).erros), ['senha'])
+conferir('editar não pede CPF nem senha de novo', conferirUsuario({ id: 'u3', nome: 'Rita Auxiliar', role: 'auxiliar', obras: [OBRA_CJF] }, usuarios).ok, true)
 conferir('auxiliar precisa de obra', Object.keys(conferirUsuario({ ...novo, obras: [] }, usuarios).erros), ['obras'])
 conferir('sócio não precisa de obra', conferirUsuario({ ...novo, role: 'socio', obras: [] }, usuarios).ok, true)
-conferir('o último sócio não perde o perfil', conferirUsuario({ id: 'u1', nome: 'Ana', email: 'a@b.com', role: 'cliente', obras: ['x'] },
+conferir('o último sócio não perde o perfil', conferirUsuario({ id: 'u1', nome: 'Ana', role: 'cliente', obras: ['x'] },
   [{ id: 'u1', email: 'a@b.com', role: 'socio' }]).erros.role, 'O app precisa de pelo menos um sócio.')
 const salvo = (await salvarUsuario({ ...novo, telas_bloqueadas: ['meusDiarios'] })).data
 conferir('usuário novo vê só as obras marcadas', (await listarObras('auxiliar', salvo.id)).data.map((o) => o.codigo), ['CJF'])

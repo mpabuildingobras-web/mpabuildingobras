@@ -4,7 +4,8 @@
 // Hoje o banco (Supabase) cuida do LOGIN (auth + profiles + membros), de OBRAS, do DIÁRIO
 // (diários, equipe do dia, lançamentos e fotos) e, desde 24/11/2026, dos SERVIÇOS e do ORÇAMENTO
 // (frentes, serviços, dependências, valores ENG., custos MO e quantitativo do estudo importado).
-// O resto (contratados, tarefas, medições, custos lançados e a tela de Usuários) ainda vem dos
+// Desde 28/11/2026 a tela de Usuários também (criar acesso e trocar senha passam pela função
+// "usuarios" do servidor). O resto (contratados, tarefas, medições, custos lançados) ainda vem dos
 // dados de exemplo em dadosMock.js, até a vez de cada módulo.
 //
 // MULTI-OBRA: as telas não passam obra_id; toda consulta daqui filtra pela obra atual.
@@ -12,6 +13,7 @@
 // RESPOSTA: sempre { data, erro } (erro em português). O Supabase devolve { data, error } e
 // não estoura exceção: todo resultado é conferido aqui.
 import { conferirCamposLogin, erroDePorta } from './acesso.js'
+import { loginParaEmail, soDigitos } from './cpf.js'
 import { servicosDaCadeia } from './cronograma.js'
 import * as mockApi from './dadosMock.js'
 import { STATUS_DIARIO, pessoaNoDiario, pessoasDoDia, podeEditarDiario, problemaParaEnviar } from './diario.js'
@@ -19,6 +21,7 @@ import { horaBR } from './formato.js'
 import { conferirDiario, conferirServico, impedimentoParaExcluir, lerNumero, proximoNumeroItem } from './lancamentos.js'
 import * as mock from './mockData.js'
 import { conferirObra } from './obras.js'
+import { SENHA_MINIMA, conferirUsuario } from './usuarios.js'
 import { supabase } from './supabase.js'
 
 export * from './dadosMock.js'
@@ -85,9 +88,10 @@ export const minhaConta = escolher(mockApi.minhaConta, async () => {
 export const entrar = escolher(mockApi.entrar, async ({ email, senha, porta }) => {
   const campos = conferirCamposLogin({ email, senha })
   if (campos) return recusa(campos)
-  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: senha })
+  // CPF vira o e-mail de login (lib/cpf.js); quem digitou e-mail segue com o e-mail.
+  const { error } = await supabase.auth.signInWithPassword({ email: loginParaEmail(email), password: senha })
   if (error) {
-    if (error.code === 'invalid_credentials' || /invalid login credentials/i.test(error.message)) return recusa('E-mail ou senha não conferem.')
+    if (error.code === 'invalid_credentials' || /invalid login credentials/i.test(error.message)) return recusa('CPF ou senha não conferem.')
     return falha(error)
   }
   const r = await lerMinhaConta()
@@ -576,4 +580,92 @@ export const buscarBaseGestao = escolher(mockApi.buscarBaseGestao, async () => {
     tarefas: mock.tarefas.filter((t) => t.obra_id === obra.id),
     cotacoes: mock.cotacoes.filter((q) => q.obra_id === obra.id),
   })))
+})
+
+// ---------- Usuários (banco desde 28/11/2026) ----------
+// Criar o login e trocar a senha de outra pessoa pedem a chave de administrador do Supabase, que
+// nunca mora no app: quem faz é a função "usuarios" no servidor (supabase/functions/usuarios), que
+// antes confere se quem pede é sócio ativo. Perfil, situação, telas e obras a RLS já deixa o
+// sócio mudar daqui; os gatilhos do banco impedem alguém de mexer no próprio acesso.
+export const listarUsuarios = escolher(mockApi.listarUsuarios, async () => {
+  if (!ehSocio()) return resposta([])
+  const [p, m] = await Promise.all([
+    supabase.from('profiles').select('id, nome, email, perfil, situacao, telas_bloqueadas').order('nome'),
+    supabase.from('membros').select('profile_id, obra_id'),
+  ])
+  if (p.error || m.error) return falha(p.error ?? m.error)
+  return resposta(p.data.map((u) => ({
+    ...u,
+    role: u.perfil ?? 'pendente',
+    telas_bloqueadas: u.telas_bloqueadas ?? [],
+    obras: m.data.filter((x) => x.profile_id === u.id).map((x) => x.obra_id),
+  })))
+})
+
+// A função responde { id } ou { erro } (a frase para a pessoa). Com erro HTTP, o supabase-js
+// guarda a resposta em error.context.
+async function chamarFuncaoUsuarios(corpo) {
+  const { data, error } = await supabase.functions.invoke('usuarios', { body: corpo })
+  if (error) {
+    let frase = null
+    try { frase = (await error.context?.json?.())?.erro ?? null } catch { frase = null }
+    return recusa(frase ?? 'Não foi possível falar com o servidor de acessos. Confira a internet e tente de novo.')
+  }
+  if (data?.erro) return recusa(data.erro)
+  return resposta(data)
+}
+
+export const salvarUsuario = escolher(mockApi.salvarUsuario, async ({ obras = [], ...dados }) => {
+  if (!ehSocio()) return recusa('Só sócio cadastra usuários.')
+  const lista = await listarUsuarios()
+  if (lista.erro) return lista
+  const r = conferirUsuario({ ...dados, obras }, lista.data)
+  if (!r.ok) return { data: null, erro: 'Confira os campos.', erros: r.erros }
+
+  const novo = !dados.id
+  let id = dados.id
+  if (novo) {
+    const criado = await chamarFuncaoUsuarios({ acao: 'criar', nome: dados.nome.trim(), cpf: soDigitos(dados.cpf), senha: dados.senha })
+    if (criado.erro) return criado
+    id = criado.data.id
+  }
+  const depois = (msg) => recusa(novo ? `O acesso foi criado, mas ${msg}. Abra a pessoa na lista e salve de novo.` : msg)
+
+  // O próprio acesso (perfil, situação, telas e obras) não se muda: o banco recusaria.
+  const { data: sessao } = await supabase.auth.getSession()
+  const souEu = sessao?.session?.user?.id === id
+  const campos = { nome: dados.nome.trim() }
+  if (!souEu) {
+    Object.assign(campos, {
+      perfil: dados.role,
+      situacao: dados.situacao === 'bloqueado' ? 'bloqueado' : 'ativo',
+      telas_bloqueadas: dados.telas_bloqueadas ?? [],
+    })
+  }
+  const { error } = await supabase.from('profiles').update(campos).eq('id', id)
+  if (error) return depois(`o perfil não foi salvo (${traduzirErro(error)})`)
+
+  if (!souEu) {
+    // Sócio vê todas as obras: não fica em membros. Os outros, só as marcadas.
+    const antes = lista.data.find((u) => u.id === id)?.obras ?? []
+    const querem = dados.role === 'socio' ? [] : obras
+    const tirar = antes.filter((o) => !querem.includes(o))
+    const por = querem.filter((o) => !antes.includes(o))
+    if (tirar.length) {
+      const { error: e } = await supabase.from('membros').delete().eq('profile_id', id).in('obra_id', tirar)
+      if (e) return depois(`as obras não foram salvas (${traduzirErro(e)})`)
+    }
+    if (por.length) {
+      const { error: e } = await supabase.from('membros').insert(por.map((obra_id) => ({ obra_id, profile_id: id })))
+      if (e) return depois(`as obras não foram salvas (${traduzirErro(e)})`)
+    }
+  }
+  return resposta({ id })
+})
+
+// Senha nova para outra pessoa (a própria se troca em Meu perfil).
+export const trocarSenhaDeUsuario = escolher(mockApi.trocarSenhaDeUsuario, async (id, senha) => {
+  if (!ehSocio()) return recusa('Só sócio troca a senha de outra pessoa.')
+  if (!senha || senha.length < SENHA_MINIMA) return recusa(`A senha precisa de pelo menos ${SENHA_MINIMA} caracteres.`)
+  return chamarFuncaoUsuarios({ acao: 'senha', id, senha })
 })

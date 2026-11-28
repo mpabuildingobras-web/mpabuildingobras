@@ -1,6 +1,8 @@
 // Regras da porta de entrada. Duas portas: equipe (construtor) e cliente.
 // O login de verdade é do Supabase Auth (lib/dados.js); aqui ficam só as regras puras.
-// Não existe cadastro pelo app: só os sócios criam login (docs/permissoes/QUEM-PODE-O-QUE.md).
+// Não existe cadastro aberto: só os sócios criam login, na tela Usuários (docs/permissoes/QUEM-PODE-O-QUE.md).
+// Desde 28/11/2026 a pessoa entra com CPF ou e-mail (lib/cpf.js).
+import { cpfValido, loginParaEmail } from './cpf.js'
 
 export const TIPOS_ACESSO = ['construtor', 'cliente']
 
@@ -9,9 +11,12 @@ const PORTA_DO_PERFIL = { socio: 'construtor', auxiliar: 'construtor', cliente: 
 
 const emailValido = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e ?? '').trim())
 
-// Antes de mandar ao banco: o que dá para conferir na tela.
+// Antes de mandar ao banco: o que dá para conferir na tela. `email` é o campo "CPF ou e-mail".
 export function conferirCamposLogin({ email, senha }) {
-  if (!emailValido(email)) return 'Digite um e-mail válido.'
+  const t = String(email ?? '').trim()
+  if (!t) return 'Digite o seu CPF.'
+  if (t.includes('@') && !emailValido(t)) return 'Digite um e-mail válido.'
+  if (!t.includes('@') && !cpfValido(t)) return 'Confira o CPF: os números não batem.'
   if (!senha) return 'Digite a senha.'
   return null
 }
@@ -33,12 +38,13 @@ export function estadoDaConta(usuario) {
   return 'dentro'
 }
 
-// Usuários de exemplo (só com USAR_MOCK): confere e-mail, senha e porta.
+// Usuários de exemplo (só com USAR_MOCK): confere CPF ou e-mail, senha e porta.
 export function conferirLogin({ email, senha, porta }, usuarios) {
   const campos = conferirCamposLogin({ email, senha })
   if (campos) return { ok: false, erro: campos }
-  const u = usuarios.find((x) => x.email.toLowerCase() === email.trim().toLowerCase())
-  if (!u || u.senha_teste !== senha) return { ok: false, erro: 'E-mail ou senha não conferem.' }
+  const login = loginParaEmail(email).toLowerCase()
+  const u = usuarios.find((x) => x.email.toLowerCase() === login)
+  if (!u || u.senha_teste !== senha) return { ok: false, erro: 'CPF ou senha não conferem.' }
   const portaErrada = erroDePorta(u.perfil, porta)
   if (portaErrada) return { ok: false, erro: portaErrada }
   return { ok: true, perfil: u.perfil, usuario: u }

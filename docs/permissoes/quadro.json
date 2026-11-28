@@ -1,6 +1,6 @@
 {
   "app": "Gestão de Obra",
-  "atualizado": "2026-11-24",
+  "atualizado": "2026-11-28",
   "decidido_por": "Manuela",
   "fonte": "docs/permissoes/QUEM-PODE-O-QUE.md",
   "perfis": [
@@ -131,7 +131,7 @@
     },
     "usuarios.gerenciar": {
       "assunto": "Usuários",
-      "acao": "Criar login, liberar, mudar perfil, obras e telas, bloquear",
+      "acao": "Criar login (CPF e senha provisória), liberar, mudar perfil, obras e telas, bloquear, trocar a senha",
       "condicao": "Só os sócios criam login, de todos. Ninguém mexe em si mesmo",
       "socio": "pode",
       "auxiliar": "·",

@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { USAR_MOCK, entrar as entrarNoApp } from '../lib/dados'
 
 // Porta de entrada: primeiro a pessoa diz quem é (equipe ou cliente), depois entra com o
-// e-mail e a senha que um dos sócios criou. Não existe cadastro pelo app (quadro de permissões).
+// CPF (ou o e-mail, para quem tem login antigo) e a senha que um dos sócios criou.
+// Não existe cadastro aberto: só sócio cria acesso, na tela Usuários (quadro de permissões).
 export default function Entrada({ onEntrar }) {
   const [porta, setPorta] = useState(null)
   return (
@@ -18,7 +19,7 @@ export default function Entrada({ onEntrar }) {
         </Cartao>
       )}
       {porta === 'cliente' && (
-        <Cartao topo="Portal do cliente" voltar={() => setPorta(null)} dica="claudia@exemplo.com (cliente)">
+        <Cartao topo="Portal do cliente" voltar={() => setPorta(null)} dica="529.982.247-25 (cliente)">
           <FormLogin porta="cliente" onEntrar={onEntrar} titulo="Acompanhe a sua obra" />
         </Cartao>
       )}
@@ -76,7 +77,8 @@ function FormLogin({ porta, onEntrar, titulo }) {
   return (
     <form className="acesso-coluna" onSubmit={entrar} noValidate>
       <h2>{titulo}</h2>
-      <Campo id={`email-${porta}`} rotulo="E-mail" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <Campo id={`email-${porta}`} rotulo={porta === 'cliente' ? 'CPF' : 'CPF ou e-mail'} inputMode={/@/.test(email) ? 'email' : 'numeric'} autoComplete="username"
+        placeholder="000.000.000-00" value={email} onChange={(e) => setEmail(e.target.value)} />
       <Campo id={`senha-${porta}`} rotulo="Senha" type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} />
       {erro && <p className="acesso-erro" role="alert">{erro}</p>}
       <button type="submit" className="acesso-btn principal" disabled={entrando}>{entrando ? 'Entrando…' : 'Acessar'}</button>

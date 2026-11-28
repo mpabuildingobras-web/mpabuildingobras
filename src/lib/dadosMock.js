@@ -7,6 +7,7 @@
 // PERFIL: o recorte por perfil imita o que a RLS vai fazer no banco (auxiliar não recebe
 // valor nenhum; cliente só recebe o aprovado e nunca custo).
 import { conferirLogin } from './acesso.js'
+import { emailDoCpf } from './cpf.js'
 import { servicosDaCadeia } from './cronograma.js'
 import { STATUS_DIARIO, pessoaNoDiario, pessoasDoDia, podeEditarDiario, problemaParaEnviar } from './diario.js'
 import { conferirCusto, conferirDiario, conferirServico, impedimentoParaExcluir, lerNumero, proximoNumeroItem } from './lancamentos.js'
@@ -532,6 +533,14 @@ export function buscarBaseGestao() {
 }
 
 // ---------- Usuários (só sócios) ----------
+export function trocarSenhaDeUsuario(id, senha) {
+  if (!ehSocio()) return recusa('Só sócio troca a senha de outra pessoa.')
+  const u = mock.usuarios.find((x) => x.id === id)
+  if (!u) return recusa('Usuário não encontrado.')
+  u.senha_teste = senha
+  return resposta({ id })
+}
+
 export function listarUsuarios() {
   if (!ehSocio()) return resposta([])
   return resposta(mock.usuarios.map((u) => ({
@@ -545,12 +554,14 @@ export function salvarUsuario({ obras = [], ...dados }) {
   const r = conferirUsuario({ ...dados, obras }, mock.usuarios)
   if (!r.ok) return Promise.resolve({ data: null, erro: 'Confira os campos.', erros: r.erros })
   let u = mock.usuarios.find((x) => x.id === dados.id)
-  if (u) Object.assign(u, dados)
+  const { cpf, senha, ...resto } = dados
+  if (u) Object.assign(u, resto)
   else {
-    // Senha de teste até a Etapa 7; depois o usuário recebe um convite por e-mail.
-    u = { telas_bloqueadas: [], senha_teste: 'obra1234', ...dados, id: novoId('u') }
+    // Acesso novo: entra com o CPF e a senha provisória que o sócio criou.
+    u = { telas_bloqueadas: [], situacao: 'ativo', ...resto, email: emailDoCpf(cpf), senha_teste: senha, id: novoId('u') }
     mock.usuarios.push(u)
   }
+  u.perfil = u.role
   for (let i = mock.membros.length - 1; i >= 0; i--) {
     if (mock.membros[i].usuario_id === u.id) mock.membros.splice(i, 1)
   }
