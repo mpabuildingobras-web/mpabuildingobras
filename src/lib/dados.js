@@ -87,7 +87,7 @@ async function lerMinhaConta() {
 // para a pessoa não ficar com um login vivo e a tela de entrada na frente.
 export const minhaConta = escolher(mockApi.minhaConta, async () => {
   const r = await lerMinhaConta()
-  if (r.erro) await supabase.auth.signOut()
+  if (r.erro) await supabase.auth.signOut({ scope: 'local' })
   return r
 })
 
@@ -102,12 +102,12 @@ export const entrar = escolher(mockApi.entrar, async ({ email, senha, porta }) =
   }
   const r = await lerMinhaConta()
   const problema = r.erro ?? erroDePorta(r.data?.perfil, porta)
-  if (problema) { await supabase.auth.signOut(); return recusa(problema) }
+  if (problema) { await supabase.auth.signOut({ scope: 'local' }); return recusa(problema) }
   return r
 })
 
 export const sair = escolher(mockApi.sair, async () => {
-  const { error } = await supabase.auth.signOut()
+  const { error } = await supabase.auth.signOut({ scope: 'local' })
   return error ? falha(error) : resposta(true)
 })
 
@@ -908,6 +908,7 @@ async function chamarFuncaoUsuarios(corpo) {
   if (error) {
     let frase = null
     try { frase = (await error.context?.json?.())?.erro ?? null } catch { frase = null }
+    if (error.context?.status === 401) frase = 'Seu login terminou (você saiu em outro aparelho ou ficou muito tempo parado). Toque em Sair, entre de novo e repita.'
     return recusa(frase ?? 'Não foi possível falar com o servidor de acessos. Confira a internet e tente de novo.')
   }
   if (data?.erro) return recusa(data.erro)
