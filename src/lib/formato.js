@@ -37,3 +37,7 @@ export function horaBR(iso) {
 
 export const corDaSituacao = (situacao) =>
   ({ 'Em andamento': 'green', Parada: 'amber', [CONCLUIDA]: 'slate' })[situacao] ?? 'slate'
+
+// "1 dia útil", "3 dias úteis": número com a palavra no singular ou no plural.
+export const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`
+export const diasUteis = (n) => plural(n, 'dia útil', 'dias úteis')

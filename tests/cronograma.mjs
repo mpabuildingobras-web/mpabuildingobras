@@ -119,5 +119,17 @@ const curta = [{ id: 'p', nome: 'Proteção', frente: 'F', duracao: 5, deps: [],
 const lp = calcularCascata({ servicos: curta, execucoes: [], obra: { data_inicio: '2027-01-11', data_entrega: '2027-03-01' }, hoje: '2026-11-28' }).linhas[0]
 conferir('etapa planejada para 3 dias não "vai atrasar" por ter 5 no cadastro', [lp.termino, lp.prazo.situacao], ['2027-01-13', 'No prazo'])
 
+// ---- Obra que não começou não tem atraso (28/11/2026) ----
+const plano = [
+  { id: 'd1', nome: 'Demolição de pisos', frente: 'F', duracao: 5, deps: [], prevista: 1, inicio_planejado: '2027-01-11', termino_planejado: '2027-01-19' },
+  { id: 'd2', nome: 'Remoção de louças', frente: 'F', duracao: 5, deps: ['d1'], prevista: 1, inicio_planejado: '2027-01-14', termino_planejado: '2027-01-19' },
+]
+const cp = calcularCascata({ servicos: plano, execucoes: [], obra: { data_inicio: '2027-01-11', data_entrega: '2027-03-01' }, hoje: '2026-11-28' })
+conferir('etapas planejadas em paralelo seguem o plano', cp.linhas.find((l) => l.id === 'd2').inicio, '2027-01-14')
+conferir('antes de a obra começar, nenhuma etapa atrasada', cp.linhas.map((l) => l.prazo.situacao), ['No prazo', 'No prazo'])
+conferir('e nada passa do limite', cp.linhas.every((l) => l.termino <= l.limiteTermino), true)
+const cp2 = calcularCascata({ servicos: plano, execucoes: [], obra: { data_inicio: '2027-01-11', data_entrega: '2027-03-01' }, hoje: '2027-01-20' })
+conferir('se a anterior atrasou de verdade, empurra a seguinte', cp2.linhas.find((l) => l.id === 'd2').prazo.situacao, 'Atrasado')
+
 console.log(`${ok}/${tot} — cronograma`)
 process.exit(ok === tot ? 0 : 1)

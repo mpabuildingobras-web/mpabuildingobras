@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Carregando, Vazio, useAviso, useCarregar, useOcupado } from '../components'
 import { HOJE, carregarCronograma, listarContratados, salvarDatasDoCronograma } from '../lib/dados'
 import { calcularCascata, datasAutomaticas, prazoDaEtapa, problemaNasDatas, statusQueContam } from '../lib/cronograma'
-import { ddmm } from '../lib/formato'
+import { ddmm, diasUteis } from '../lib/formato'
 
 async function carregar() {
   const [cr, fu] = await Promise.all([carregarCronograma(), listarContratados()])
@@ -38,7 +38,7 @@ export function Cronograma({ goto }) {
 const COR_PRAZO = { 'No prazo': 'green', Antecipado: 'green', Atrasado: 'red', 'Vai atrasar': 'amber', 'Sem data': 'gray' }
 export function TextoPrazo({ prazo }) {
   if (!prazo || prazo.situacao === 'Sem data') return <span className="tag gray">Sem data planejada</span>
-  const d = prazo.dias ? ` ${prazo.dias} dia${prazo.dias > 1 ? 's' : ''} útil${prazo.dias > 1 ? 'eis' : ''}` : ''
+  const d = prazo.dias ? ` ${diasUteis(prazo.dias)}` : ''
   const txt = prazo.situacao === 'Antecipado' ? `Antecipado${d}`
     : prazo.situacao === 'Atrasado' ? `${prazo.concluido ? 'Terminou atrasado' : 'Atrasado'}${d}`
     : prazo.situacao === 'Vai atrasar' ? `Vai atrasar${d}`
@@ -133,7 +133,7 @@ function DatasDasEtapas({ dados, onSalvo }) {
             return (
               <div key={s.id} className="panel etapa-datas">
                 <div className="etapa-datas-topo">
-                  <span><b>{s.nome}</b><span className="label"> {s.duracao} dia{s.duracao > 1 ? 's' : ''} útil{s.duracao > 1 ? 'eis' : ''}</span></span>
+                  <span><b>{s.nome}</b><span className="label"> {diasUteis(s.duracao)}</span></span>
                   <TextoPrazo prazo={prazo} />
                 </div>
                 <div className="etapa-datas-campos">
@@ -224,7 +224,7 @@ function Gantt({ dados, goto }) {
       <div className="page-title">
         <span className="label">Cadeia de serviços</span>
         <h1>Previsão {ddmm(c.previsaoEntrega)}, contratada {ddmm(obra.data_entrega)}</h1>
-        <p>Cada serviço só começa quando o anterior termina. Atrasou um, as barras seguintes andam junto.</p>
+        <p>Cada serviço só começa quando o anterior termina. Se um atrasar, as barras seguintes andam juntas.</p>
       </div>
       <div className="section">
         <div className="gantt-tools">

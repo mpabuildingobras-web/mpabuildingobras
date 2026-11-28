@@ -87,7 +87,7 @@ function Conteudo({ dados, goto }) {
                     {l.cor !== 'green' && (
                       <span className="tags">
                         <span className={`tag ${l.diasAtraso > 0 ? 'solid-red' : l.cor}`}>
-                          {l.diasAtraso > 0 ? `${l.diasAtraso} dias de atraso`
+                          {l.diasAtraso > 0 ? `${l.diasAtraso} ${l.diasAtraso === 1 ? 'dia' : 'dias'} de atraso`
                             : l.limitePassouSemComecar ? 'Limite passou, não começou'
                             : l.folga <= 0 ? 'Vai empurrar a entrega' : 'Pouca folga'}
                         </span>

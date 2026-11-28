@@ -144,8 +144,8 @@ export function situacaoDoAvanco(fracaoPrevista, fracaoExecutada) {
   const pp = Math.round((fracaoExecutada - fracaoPrevista) * 1000) / 10
   if (Math.abs(pp) < 1) return { pp, texto: 'no ritmo previsto', cor: 'green' }
   return pp < 0
-    ? { pp, texto: `${Math.abs(pp).toLocaleString('pt-BR')} pontos atrás`, cor: 'red' }
-    : { pp, texto: `${pp.toLocaleString('pt-BR')} pontos adiantada`, cor: 'green' }
+    ? { pp, texto: `${Math.abs(pp).toLocaleString('pt-BR')} ${Math.abs(pp) === 1 ? 'ponto' : 'pontos'} atrás`, cor: 'red' }
+    : { pp, texto: `${pp.toLocaleString('pt-BR')} ${pp === 1 ? 'ponto' : 'pontos'} à frente`, cor: 'green' }
 }
 
 export const nomeDoMes = (mes) => {

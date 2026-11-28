@@ -32,7 +32,7 @@ export function Cotacoes({ usuario }) {
     const escolhida = passo.status === 'Escolhido' ? (escolhas[q.id] ?? '') : null
     const { erro } = await mudarStatusCotacao(q.id, passo.status, escolhida)
     if (erro) return avisar(erro)
-    avisar(passo.status === 'Aguardando cliente' ? 'Enviada. O cliente já vê as propostas.' : `Marcada como ${passo.status.toLowerCase()}.`)
+    avisar(passo.status === 'Aguardando cliente' ? 'Enviada. O cliente já vê as propostas.' : passo.status === 'Escolhido' ? 'Fornecedor escolhido registrado.' : 'Cotação marcada como comprada.')
     estado.recarregar()
   })
 

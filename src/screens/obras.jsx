@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Carregando, Icon, Titulo, useAviso, useCarregar, useOcupado } from '../components'
-import { HOJE, buscarOrcamento, buscarBaseGestao, excluirObra, listarContratados, salvarObra } from '../lib/dados'
+import { HOJE, abrirDocumento, buscarOrcamento, buscarBaseGestao, enviarDocumento, excluirDocumento, excluirObra, listarContratados, salvarObra } from '../lib/dados'
 import { diasUteisEntre } from '../lib/cronograma'
 import { corDaSituacao, dataBR } from '../lib/formato'
 import { montarAlocacoes } from '../lib/gestao'
@@ -105,13 +105,33 @@ export function FichaObra({ params, goto }) {
     try { await aplicar({ foto: await comprimirFoto(arquivo) }) } catch (falha) { avisar(falha.message) }
   }
 
-  const adicionarDocumento = async (e) => {
+  // O arquivo vai para a pasta privada "documentos" (por obra); a ficha guarda nome e caminho.
+  const adicionarDocumento = (e) => rodar(async () => {
     const arquivo = e.target.files?.[0]
     e.target.value = ''
     if (!arquivo) return
-    await aplicar({ documentos: [...(dados.documentos ?? []), { id: `doc-${Date.now()}`, nome: arquivo.name }] })
-    avisar('Documento listado. O arquivo fica guardado de verdade quando o banco entrar.')
+    if (nova) return avisar('Cadastre a obra primeiro; depois coloque os documentos.')
+    const r = await enviarDocumento(obra.id, arquivo)
+    if (r.erro) return avisar(r.erro)
+    avisar('Documento guardado.')
+    await recarregarObras()
+  })
+
+  const verDocumento = async (d) => {
+    const janela = window.open('', '_blank')
+    const r = await abrirDocumento(d)
+    if (r.erro) { janela?.close(); return avisar(r.erro) }
+    if (janela) janela.location.replace(r.data)
+    else window.location.assign(r.data)
   }
+
+  const tirarDocumento = (d) => rodar(async () => {
+    if (!window.confirm(`Apagar o documento "${d.nome}"? Isso não pode ser desfeito.`)) return
+    const r = await excluirDocumento(obra.id, d)
+    if (r.erro) return avisar(r.erro)
+    avisar('Documento apagado.')
+    await recarregarObras()
+  })
 
   const excluir = async () => {
     if (!window.confirm(`Excluir a obra ${obra.codigo}? Saem junto o cronograma, o orçamento e quem pode ver. Isso não pode ser desfeito.`)) return
@@ -257,12 +277,18 @@ export function FichaObra({ params, goto }) {
             <div className="panel ficha-bloco">
               <div className="ficha-bloco-topo">
                 <h2>Documentos da obra</h2>
-                <button className="btn" onClick={() => inputDoc.current?.click()}>Adicionar</button>
+                <button className="btn" onClick={() => inputDoc.current?.click()} disabled={salvando}>{salvando ? 'Enviando…' : 'Adicionar'}</button>
                 <input ref={inputDoc} type="file" hidden onChange={adicionarDocumento} aria-label="Documento da obra" />
               </div>
               {(obra.documentos ?? []).length === 0 ? <p>Nenhum documento ainda. Coloque aqui as plantas e os documentos que a equipe mais usa.</p> : (
                 obra.documentos.map((d) => (
-                  <div key={d.id} className="ficha-doc"><Icon nome="orcamento" tamanho={20} /><span>{d.nome}</span></div>
+                  <div key={d.id} className="ficha-doc">
+                    <Icon nome="orcamento" tamanho={20} />
+                    {d.caminho
+                      ? <button type="button" className="btn-texto ficha-doc-nome" onClick={() => verDocumento(d)}>{d.nome}</button>
+                      : <span title="Este documento foi listado antes de o app guardar arquivos: coloque de novo.">{d.nome} (sem arquivo)</span>}
+                    <button type="button" className="btn-texto ficha-doc-tirar" aria-label={`Apagar ${d.nome}`} onClick={() => tirarDocumento(d)} disabled={salvando}><Icon nome="lixeira" tamanho={16} /></button>
+                  </div>
                 ))
               )}
             </div>

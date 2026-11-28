@@ -429,6 +429,25 @@ export function listarFotos() {
   return resposta(lista.sort((a, b) => b.data.localeCompare(a.data)))
 }
 
+// Documentos da obra: nos dados de exemplo o arquivo fica só na memória do navegador.
+export function enviarDocumento(obraId, arquivo) {
+  if (!ehSocio()) return recusa('Só sócio coloca documento.')
+  const obra = mock.obras.find((o) => o.id === obraId)
+  if (!obra || !arquivo) return recusa('Escolha um arquivo.')
+  const doc = { id: novoId('doc'), nome: arquivo.name, caminho: URL.createObjectURL(arquivo), tamanho: arquivo.size }
+  obra.documentos = [...(obra.documentos ?? []), doc]
+  return resposta(obra.documentos)
+}
+export function abrirDocumento(doc) {
+  return doc?.caminho ? resposta(doc.caminho) : recusa('Este documento não tem arquivo guardado.')
+}
+export function excluirDocumento(obraId, doc) {
+  if (!ehSocio()) return recusa('Só sócio apaga documento.')
+  const obra = mock.obras.find((o) => o.id === obraId)
+  if (obra) obra.documentos = (obra.documentos ?? []).filter((d) => d.id !== doc.id)
+  return resposta(true)
+}
+
 // Nos dados de exemplo a foto fica só na memória do navegador (some ao recarregar).
 export async function enviarFoto(diarioId, arquivo, legenda = '') {
   if (!ehSocio() && perfilAtual !== 'auxiliar') return recusa('Cliente só vê as fotos.')

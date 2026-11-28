@@ -1182,3 +1182,9 @@ label.foto-add.ocupado { opacity: .6; cursor: progress; }
 /* "Etapa concluída" no cartão do serviço do diário (28/11) */
 .etapa-concluida { margin-top: 12px; }
 .etapa-concluida.marcada { background: var(--green-tint); color: var(--green-ink); border-color: var(--green-ink); }
+/* Documentos da obra com arquivo de verdade (28/11) */
+.ficha-bloco .ficha-doc { display: flex; align-items: center; gap: 10px; }
+.ficha-bloco .ficha-doc > * { margin-top: 0; margin-bottom: 0; }
+.ficha-doc-nome { text-align: left; padding: 0; font: inherit; color: var(--ink); text-decoration: underline; cursor: pointer; }
+.ficha-doc-tirar { margin-left: auto; display: inline-flex; color: var(--slate); }
+.ficha-bloco .ficha-doc .ficha-doc-tirar { align-self: center; margin: 0 0 0 auto; padding: 4px; min-height: 0; height: auto; line-height: 1; }

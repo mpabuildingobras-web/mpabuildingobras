@@ -6,6 +6,7 @@
 //   da obra, sem atrasos): quanto de cada serviço já deveria estar feito hoje.
 import { calcularCascata, diasUteisEntre, ehDiaUtil, ordenarPorAtraso, statusQueContam } from './cronograma.js'
 import { STATUS_DIARIO } from './diario.js'
+import { diasUteis } from './formato.js'
 import { estaAtrasada } from './tarefas.js'
 
 const peso = (l) => l.duracao || 1
@@ -73,7 +74,7 @@ export function montarDashboard(base, hoje) {
   // Avisos, do mais grave para o mais leve.
   const atencao = []
   for (const o of obras) {
-    if (o.atrasoEntrega > 0) atencao.push({ tipo: 'entrega', cor: 'red', obra: o, titulo: `Entrega prevista ${o.atrasoEntrega} dia${o.atrasoEntrega > 1 ? 's' : ''} útil${o.atrasoEntrega > 1 ? 'eis' : ''} depois do contrato` })
+    if (o.atrasoEntrega > 0) atencao.push({ tipo: 'entrega', cor: 'red', obra: o, titulo: `Entrega prevista ${diasUteis(o.atrasoEntrega)} depois do contrato` })
     for (const s of o.atrasados) {
       atencao.push({ tipo: 'servico', cor: 'red', obra: o, titulo: `${s.nome} atrasado`, detalhe: s.comecou ? `${s.diasAtraso} dia${s.diasAtraso === 1 ? '' : 's'} além do limite` : 'Já devia ter começado' })
     }

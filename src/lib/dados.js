@@ -179,6 +179,50 @@ export const salvarObra = escolher(mockApi.salvarObra, async (dados) => {
   return resposta({ ...dados, ...linha, id: obra.id })
 })
 
+// ---------- Documentos da obra (pasta privada "documentos", desde 28/11/2026) ----------
+// Caminho: obra/arquivo. A lista fica em obras.documentos: [{ id, nome, caminho, tamanho }].
+// Envia e apaga o sócio; vê o sócio e o auxiliar da obra (regras no Storage).
+const LIMITE_DOCUMENTO = 25 * 1024 * 1024
+const nomeSeguro = (nome) => nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '_').slice(-80)
+
+async function documentosDaObra(obraId) {
+  const { data, error } = await supabase.from('obras').select('documentos').eq('id', obraId).single()
+  return error ? falha(error) : resposta(data.documentos ?? [])
+}
+
+export const enviarDocumento = escolher(mockApi.enviarDocumento, async (obraId, arquivo) => {
+  if (!ehSocio()) return recusa('Só sócio coloca documento.')
+  if (!arquivo) return recusa('Escolha um arquivo.')
+  if (arquivo.size > LIMITE_DOCUMENTO) return recusa('Arquivo grande demais (mais de 25 MB).')
+  const id = crypto.randomUUID()
+  const caminho = `${obraId}/${id}-${nomeSeguro(arquivo.name)}`
+  const { error: erroArquivo } = await supabase.storage.from('documentos').upload(caminho, arquivo, { contentType: arquivo.type || undefined, upsert: false })
+  if (erroArquivo) return recusa(`O documento não subiu: ${erroArquivo.message}. Nada foi salvo.`)
+  const atual = await documentosDaObra(obraId)
+  if (atual.erro) { await supabase.storage.from('documentos').remove([caminho]); return atual }
+  const lista = [...atual.data, { id, nome: arquivo.name, caminho, tamanho: arquivo.size }]
+  const { error } = await supabase.from('obras').update({ documentos: lista }).eq('id', obraId)
+  if (error) { await supabase.storage.from('documentos').remove([caminho]); return falha(error) }
+  return resposta(lista)
+})
+
+// Link que vale 5 minutos, só para abrir agora.
+export const abrirDocumento = escolher(mockApi.abrirDocumento, async (doc) => {
+  if (!doc?.caminho) return recusa('Este documento não tem arquivo guardado.')
+  const { data, error } = await supabase.storage.from('documentos').createSignedUrl(doc.caminho, 300)
+  return error ? recusa(`Não deu para abrir: ${error.message}`) : resposta(data.signedUrl)
+})
+
+export const excluirDocumento = escolher(mockApi.excluirDocumento, async (obraId, doc) => {
+  if (!ehSocio()) return recusa('Só sócio apaga documento.')
+  const atual = await documentosDaObra(obraId)
+  if (atual.erro) return atual
+  const { error } = await supabase.from('obras').update({ documentos: atual.data.filter((d) => d.id !== doc.id) }).eq('id', obraId)
+  if (error) return falha(error)
+  if (doc.caminho) await supabase.storage.from('documentos').remove([doc.caminho])
+  return resposta(true)
+})
+
 // ---------- Diários ----------
 export const listarDiarios = escolher(mockApi.listarDiarios, async () => {
   if (!obraAtual) return resposta([])
@@ -937,8 +981,13 @@ export const excluirUsuario = escolher(mockApi.excluirUsuario, async (id) => {
 export const excluirObra = escolher(mockApi.excluirObra, async (id) => {
   if (!ehSocio()) return recusa('Só sócio exclui obra.')
   const { data: fotos } = await supabase.from('fotos').select('url').eq('obra_id', id)
+  const docs = await documentosDaObra(id)
   const r = await chamarFuncaoUsuarios({ acao: 'excluir_obra', id })
-  if (!r.erro) await apagarArquivos(fotos)
+  if (!r.erro) {
+    await apagarArquivos(fotos)
+    const caminhos = (docs.data ?? []).map((d) => d.caminho).filter(Boolean)
+    if (caminhos.length) await supabase.storage.from('documentos').remove(caminhos)
+  }
   return r
 })
 

@@ -190,7 +190,7 @@ function InicioCliente({ usuario, goto }) {
                   {o.atrasoEntrega > 0
                     ? `A entrega está prevista para ${ddmm(o.previsao)}, ${plural(o.atrasoEntrega, 'dia útil', 'dias úteis')} depois do combinado.`
                     : `A entrega segue prevista para ${ddmm(o.previsao)}.`}
-                  {' '}{atras ? `A obra está ${Math.abs(o.diferenca).toLocaleString('pt-BR')} pontos atrás do planejado.` : 'A obra está no ritmo planejado.'}
+                  {' '}{atras ? `A obra está ${Math.abs(o.diferenca).toLocaleString('pt-BR')} ${Math.abs(o.diferenca) === 1 ? 'ponto percentual' : 'pontos percentuais'} atrás do planejado.` : 'A obra está no ritmo planejado.'}
                 </p>
               )}
             </div>

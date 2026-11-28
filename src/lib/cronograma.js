@@ -150,10 +150,22 @@ export function calcularCascata({ servicos: lista, execucoes, obra, hoje, contam
     let inicio
     if (r.inicioReal) inicio = r.inicioReal
     else {
-      const base = (s.deps ?? []).length
-        ? somarDiasUteis(s.deps.map((d) => prev.get(d).termino).sort().at(-1), 1)
-        : proximoUtil(obra.data_inicio)
-      inicio = maior(s.inicio_planejado ? maior(base, proximoUtil(s.inicio_planejado)) : base, hojeUtil)
+      if (s.inicio_planejado) {
+        // Com datas planejadas, vale o plano da sócia (ela pode ter planejado etapas em paralelo).
+        // Só empurra se uma etapa anterior estiver de fato atrasada em relação ao plano dela.
+        const atrasadas = (s.deps ?? []).filter((d) => {
+          const dep = porId.get(d)
+          return !dep?.termino_planejado || paraNum(prev.get(d).termino) > paraNum(dep.termino_planejado)
+        }).filter((d) => porId.get(d)?.termino_planejado)
+        const empurrao = atrasadas.length ? somarDiasUteis(atrasadas.map((d) => prev.get(d).termino).sort().at(-1), 1) : null
+        const plano = proximoUtil(s.inicio_planejado)
+        inicio = maior(empurrao ? maior(plano, empurrao) : plano, hojeUtil)
+      } else {
+        const base = (s.deps ?? []).length
+          ? somarDiasUteis(s.deps.map((d) => prev.get(d).termino).sort().at(-1), 1)
+          : proximoUtil(obra.data_inicio)
+        inicio = maior(base, hojeUtil)
+      }
     }
     let termino
     if (r.terminoReal) termino = r.terminoReal

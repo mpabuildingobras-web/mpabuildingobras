@@ -154,7 +154,7 @@ function Formulario({ perfil, dados, data, goto, recarregar }) {
     let enviadas = 0
     for (const arquivo of lista) {
       const r = await enviarFoto(id, arquivo)
-      if (r.erro) { avisar(enviadas ? `${enviadas} foto(s) enviada(s). A seguinte não foi: ${r.erro}` : r.erro); recarregar(); return }
+      if (r.erro) { avisar(enviadas ? `${enviadas === 1 ? '1 foto enviada' : `${enviadas} fotos enviadas`}. A seguinte não foi: ${r.erro}` : r.erro); recarregar(); return }
       enviadas++
     }
     avisar(enviadas === 1 ? 'Foto enviada.' : `${enviadas} fotos enviadas.`)

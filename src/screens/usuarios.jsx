@@ -53,7 +53,7 @@ export function Usuarios({ usuario: eu }) {
                 texto: `Olá, ${d.nome.split(' ')[0]}! Seu acesso ao app da MPA Building:\n${ENDERECO_DO_APP}\nCPF: ${formatarCpf(d.cpf)}\nSenha: ${d.senha}\nNo primeiro acesso, troque a senha em "Meu perfil".`,
               })
             }}
-            onSenhaTrocada={() => avisar('Senha trocada. Avise a pessoa da senha nova.')}
+            onSenhaTrocada={() => avisar('Senha trocada. Avise a pessoa sobre a senha nova.')}
             onExcluido={() => { setEditando(null); estado.recarregar(); avisar('Acesso excluído.') }} />
         </div>
       )}
