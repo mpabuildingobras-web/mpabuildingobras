@@ -100,7 +100,7 @@ export default function Shell({ usuario, onSair }) {
     <div className="shell">
       <aside className="sidebar" aria-label="Menu">
         <div className="marca">
-          <img className="marca-logo" src="/logo-mpa.webp" alt="MPA Building, Gestão de Obras" />
+          <img className="marca-logo" src="/logo-mpa-claro.webp" alt="MPA Building, Gestão de Obras" />
         </div>
         <nav className="side-nav">
           {menu.barra.map((t) => (
@@ -112,9 +112,7 @@ export default function Shell({ usuario, onSair }) {
           ))}
         </nav>
         <div className="side-usuario">
-          <strong>{usuario.nome}</strong>
-          <span className="label">{PERFIS[perfil].rotulo}</span>
-          <button className="btn btn-mono btn-block" style={{ marginTop: 12 }} onClick={onSair}>Sair</button>
+          <button className="side-sair" onClick={onSair}><Icon nome="sair" tamanho={20} />Sair</button>
         </div>
       </aside>
 
@@ -122,6 +120,10 @@ export default function Shell({ usuario, onSair }) {
         <header className="topo">
           <img className="topo-icone so-celular" src="/icone-mpa.png" alt="MPA Building" />
           <SeletorObra />
+          <div className="topo-usuario so-computador-flex">
+            <span className="topo-usuario-nome"><strong>{usuario.nome}</strong><span>{PERFIS[perfil].rotulo}</span></span>
+            <span className="avatar" aria-hidden="true">{iniciais(usuario.nome)}</span>
+          </div>
           <button className="btn-texto so-celular" onClick={onSair}>Sair</button>
         </header>
         {/* Trocar de obra remonta o conteúdo: nada da obra anterior sobra na tela. */}
@@ -146,6 +148,12 @@ export default function Shell({ usuario, onSair }) {
       </nav>
     </div>
   )
+}
+
+// "Manuela Perin" vira "MP"; um nome só vira a primeira letra.
+function iniciais(nome) {
+  const partes = String(nome ?? '').trim().split(/\s+/).filter(Boolean)
+  return ((partes[0]?.[0] ?? '') + (partes.length > 1 ? partes.at(-1)[0] : '')).toUpperCase() || '?'
 }
 
 function LinkLateral({ tela, atual, goto }) {

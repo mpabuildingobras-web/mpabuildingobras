@@ -1009,3 +1009,78 @@ h1, h2, h3 { font-weight: 800; letter-spacing: -.025em; }
 @media (min-width: 1100px) {
   .dash-corpo { grid-template-columns: 1fr 340px; align-items: start; }
 }
+
+/* ---------- Visual de 28/11/2026: o app todo no estilo das referências da sócia.
+   Menu lateral escuro (logo claro), topo com a pessoa logada, listas em cartões,
+   títulos maiores. Só aparência: nenhuma regra de quem vê o quê mora aqui. ---------- */
+
+/* Títulos de tela */
+.page-title { padding: 22px 16px 2px; }
+.page-title .label { font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #8A8A8A; }
+.page-title h1 { font-size: 28px; font-weight: 800; letter-spacing: -.03em; line-height: 1.12; margin-top: 6px; }
+.page-title p { max-width: 70ch; }
+
+/* Listas viram cartões: cada linha é um cartão branco com respiro */
+.item, .tarefa {
+  background: var(--white); border: 1px solid var(--borda-cartao); border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(22, 22, 22, .03); padding: 14px 16px; margin-top: 8px;
+}
+button.item { transition: box-shadow .12s ease, transform .12s ease; }
+button.item:hover { box-shadow: 0 2px 4px rgba(22, 22, 22, .04), 0 10px 24px rgba(22, 22, 22, .07); transform: translateY(-1px); }
+.item .item-title, .tarefa .item-title { font-size: 16.5px; }
+.sq { border-radius: 50%; width: 12px; height: 12px; margin-top: 6px; border-width: 0; background: #BDBDBD; }
+.sq.green { background: var(--green); }
+.grupo { padding-top: 20px; }
+.grupo::after { background: var(--line-soft); }
+
+/* Etapas do orçamento e listas de etapas em cartões */
+.etapa { background: var(--white); border: 1px solid var(--borda-cartao); border-radius: 16px; margin-top: 8px; padding: 0 16px; }
+.etapa:last-child { border-bottom: 1px solid var(--borda-cartao); }
+.etapa-pct { font-weight: 800; letter-spacing: -.02em; }
+
+/* Números: mais peso */
+.stat .label { font-size: 12px; }
+.n.money, .stat .n.money { font-weight: 800; letter-spacing: -.03em; }
+
+/* Abas e botões segmentados mais macios */
+.btn { border-radius: var(--raio-btn); }
+
+@media (min-width: 900px) {
+  /* Menu lateral escuro, como nas referências */
+  .sidebar { background: var(--ink); border-right: 0; padding: 26px 16px 18px; }
+  .marca { padding: 4px 8px 22px; margin-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+  .side-nav .sep { color: rgba(255, 255, 255, .38); }
+  .side-link { color: rgba(255, 255, 255, .74); font-weight: 600; min-height: 44px; position: relative; }
+  .side-link svg { color: rgba(255, 255, 255, .55); }
+  .side-link:hover { background: rgba(255, 255, 255, .07); color: var(--white); }
+  .side-link:hover svg { color: var(--white); }
+  .side-link[aria-current="page"] { background: var(--white); color: var(--ink); }
+  .side-link[aria-current="page"] svg { color: var(--marca); }
+  .side-usuario { border-top: 1px solid rgba(255, 255, 255, .08); padding: 14px 0 0; }
+  .side-sair {
+    width: 100%; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px;
+    border: 0; border-radius: var(--raio-btn); background: none; color: rgba(255, 255, 255, .6); font: 600 15px var(--sans); text-align: left;
+  }
+  .side-sair:hover { background: rgba(255, 255, 255, .07); color: var(--white); }
+  .sidebar::-webkit-scrollbar { width: 6px; }
+  .sidebar::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .15); border-radius: 3px; }
+
+  /* Conteúdo mais largo, topo com a pessoa logada */
+  .shell main { max-width: 1320px; }
+  .topo { gap: 20px; padding-top: 14px; padding-bottom: 10px; }
+  .topo-usuario { align-items: center; gap: 12px; margin-left: auto; flex: none; }
+  .topo-usuario-nome { display: grid; text-align: right; line-height: 1.2; }
+  .topo-usuario-nome strong { font-size: 14px; font-weight: 700; }
+  .topo-usuario-nome span { font-size: 12px; color: var(--slate); }
+  .avatar {
+    width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+    background: var(--ink); color: var(--white); font: 800 14px var(--sans); letter-spacing: .02em;
+  }
+
+  .page-title { padding: 28px 32px 4px; }
+  .page-title h1 { font-size: 34px; }
+  .etapa { padding: 0 20px; }
+}
+@media (max-width: 899px) {
+  .side-sair { display: none; }
+}
