@@ -1,6 +1,6 @@
 // A cascata de prazos com os dados de exemplo da AP302 (critério de aceite do PRD-FRONTEND).
 import {
-  calcularCascata, datasAutomaticas, diasUteisEntre, prazoDaEtapa, problemaNasDatas, ehDiaUtil, ehFeriado, feriadosNacionais, ordenarCadeia, ordenarPorAtraso, somarDiasUteis,
+  calcularCascata, datasAutomaticas, duracaoPlanejada, diasUteisEntre, prazoDaEtapa, problemaNasDatas, ehDiaUtil, ehFeriado, feriadosNacionais, ordenarCadeia, ordenarPorAtraso, somarDiasUteis,
 } from '../src/lib/cronograma.js'
 import * as mock from '../src/lib/mockData.js'
 
@@ -100,6 +100,24 @@ const lb = ccDatas.linhas.find((x) => x.id === 'b')
 conferir('o limite da etapa passa a ser o término planejado', lb.limiteTermino, '2026-11-13')
 conferir('a etapa não começa antes do início planejado', lb.inicio, '2026-11-09')
 conferir('cascata devolve a situação do prazo', lb.prazo.situacao, 'No prazo')
+
+// ---- "Etapa concluída" no diário (28/11/2026) ----
+const exConc = [
+  { servico_id: 'a', data: '2026-11-04', quantidade: 0.4, status: 'Aprovado' },
+  { servico_id: 'a', data: '2026-11-06', quantidade: 0.2, status: 'Enviado', concluiu: true },
+]
+const ccConc = calcularCascata({ servicos: cadeiaT.map((x) => (x.id === 'a' ? { ...x, termino_planejado: '2026-11-05' } : x)), execucoes: exConc, obra: obraT, hoje: '2026-11-10' })
+const la = ccConc.linhas.find((x) => x.id === 'a')
+conferir('etapa concluída no diário termina no dia do diário, mesmo sem 100% lançado', [la.concluido, la.terminoReal, la.pct], [true, '2026-11-06', 1])
+conferir('e o prazo compara com o término planejado', [la.prazo.situacao, la.prazo.dias], ['Atrasado', 1])
+const ccRasc = calcularCascata({ servicos: cadeiaT, execucoes: [{ ...exConc[1], status: 'Rascunho' }], obra: obraT, hoje: '2026-11-10' })
+conferir('diário em rascunho ainda não conclui a etapa', ccRasc.linhas.find((x) => x.id === 'a').concluido, false)
+
+// ---- Duração planejada manda na previsão (28/11/2026) ----
+conferir('11/01 a 13/01/2027 são 3 dias úteis', duracaoPlanejada({ inicio_planejado: '2027-01-11', termino_planejado: '2027-01-13' }), 3)
+const curta = [{ id: 'p', nome: 'Proteção', frente: 'F', duracao: 5, deps: [], prevista: 1, inicio_planejado: '2027-01-11', termino_planejado: '2027-01-13' }]
+const lp = calcularCascata({ servicos: curta, execucoes: [], obra: { data_inicio: '2027-01-11', data_entrega: '2027-03-01' }, hoje: '2026-11-28' }).linhas[0]
+conferir('etapa planejada para 3 dias não "vai atrasar" por ter 5 no cadastro', [lp.termino, lp.prazo.situacao], ['2027-01-13', 'No prazo'])
 
 console.log(`${ok}/${tot} — cronograma`)
 process.exit(ok === tot ? 0 : 1)

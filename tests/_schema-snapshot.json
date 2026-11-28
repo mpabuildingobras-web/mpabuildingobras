@@ -58,7 +58,8 @@
     "quantidade",
     "qtd_pessoas",
     "descricao",
-    "created_at"
+    "created_at",
+    "concluiu"
   ],
   "fotos": [
     "id",

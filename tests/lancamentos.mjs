@@ -51,6 +51,10 @@ conferir('não passa do que falta', lancar('43').erros.a, 'Faltam só 42 neste s
 conferir('quantidade pede pessoas', lancar('20', '').erros.a, 'Diga quantas pessoas trabalharam neste serviço.')
 conferir('texto na quantidade é recusado', lancar('muito').ok, false)
 conferir('campo vazio é ignorado', lancar('').lancamentos, [])
+const concluir = (quantidade, qtd_pessoas = '2') => conferirDiario({ data: HOJE, lancamentos: [{ servico_id: 'a', quantidade, qtd_pessoas, concluiu: true }] }, [servico], execs)
+conferir('"Etapa concluída" sem quantidade vale, com 0', concluir('').lancamentos, [{ servico_id: 'a', quantidade: 0, qtd_pessoas: 2, descricao: '', concluiu: true }])
+conferir('"Etapa concluída" ainda pede as pessoas', concluir('', '').erros.a, 'Diga quantas pessoas trabalharam neste serviço.')
+conferir('lançamento comum leva concluiu falso', lancar('20').lancamentos[0].concluiu, false)
 
 // Item em verba: botões no lugar do campo, só os que cabem no que falta
 conferir('faltando 30%, só +25% e Concluído', botoesDePercentual(30).map((b) => b.liberado), [true, false, false, true])

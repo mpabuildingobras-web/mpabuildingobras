@@ -195,7 +195,7 @@ export const listarDiarios = escolher(mockApi.listarDiarios, async () => {
 
 // Lançamentos com a data e o status do diário. obraId null = todas as obras (só nas bases de sócio).
 async function lerExecucoes(obraId) {
-  let consulta = supabase.from('diarios_execucoes').select('obra_id, diario_id, servico_id, quantidade, qtd_pessoas, descricao, diarios(data, status)')
+  let consulta = supabase.from('diarios_execucoes').select('obra_id, diario_id, servico_id, quantidade, qtd_pessoas, descricao, concluiu, diarios(data, status)')
   if (obraId) consulta = consulta.eq('obra_id', obraId)
   const { data, error } = await consulta
   if (error) return falha(error)
@@ -257,7 +257,7 @@ export const buscarDiario = escolher(mockApi.buscarDiario, async (id) => {
   const [servicos, pessoas] = await Promise.all([lerServicos(obraAtual), lerContratados()])
   if (servicos.erro || pessoas.erro) return recusa(servicos.erro ?? pessoas.erro)
   const { data, error } = await supabase.from('diarios')
-    .select('id, obra_id, data, status, qtd_pessoas, clima_manha, clima_tarde, ocorrencias, comentario_devolucao, enviado_por, enviado_em, diarios_equipe(contratado_id, atividade, ordem), diarios_execucoes(servico_id, quantidade, qtd_pessoas, descricao), fotos(id, servico_id, url, legenda, created_by)')
+    .select('id, obra_id, data, status, qtd_pessoas, clima_manha, clima_tarde, ocorrencias, comentario_devolucao, enviado_por, enviado_em, diarios_equipe(contratado_id, atividade, ordem), diarios_execucoes(servico_id, quantidade, qtd_pessoas, descricao, concluiu), fotos(id, servico_id, url, legenda, created_by)')
     .eq('id', id).eq('obra_id', obraAtual).maybeSingle()
   if (error) return falha(error)
   if (!data || !visivel(data)) return resposta(null)

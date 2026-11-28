@@ -94,7 +94,8 @@ function Formulario({ perfil, dados, data, goto, recarregar }) {
   const [atividades, setAtividades] = useState(Object.fromEntries(d.equipe.map((p) => [p.id, p.atividade])))
   const [ocorrencias, setOcorrencias] = useState(d.ocorrencias ?? '')
   const [lancamentos, setLancamentos] = useState(Object.fromEntries(d.execucoes.map((e) => [e.servico_id, {
-    servico_id: e.servico_id, quantidade: numeroBR(e.quantidade), qtd_pessoas: String(e.qtd_pessoas), descricao: e.descricao ?? '',
+    servico_id: e.servico_id, quantidade: e.quantidade ? numeroBR(e.quantidade) : '', qtd_pessoas: String(e.qtd_pessoas), descricao: e.descricao ?? '',
+    concluiu: !!e.concluiu,
   }])))
   const [erros, setErros] = useState({})
   const [devolvendo, setDevolvendo] = useState(false)
@@ -114,9 +115,11 @@ function Formulario({ perfil, dados, data, goto, recarregar }) {
   const liberados = somenteLeitura ? aberto.filter((l) => lancado(l.id)) : aberto.filter(liberado)
   const outros = aberto.filter((l) => !liberado(l))
 
-  const mudarLancamento = (sid, campo, valor) => setLancamentos({
-    ...lancamentos, [sid]: { servico_id: sid, quantidade: '', qtd_pessoas: '', descricao: '', ...lancamentos[sid], [campo]: valor },
-  })
+  // campo pode ser um objeto com vários campos de uma vez ({ concluiu, quantidade }).
+  const mudarLancamento = (sid, campo, valor) => setLancamentos((atual) => ({
+    ...atual,
+    [sid]: { servico_id: sid, quantidade: '', qtd_pessoas: '', descricao: '', ...atual[sid], ...(typeof campo === 'object' ? campo : { [campo]: valor }) },
+  }))
 
   const doQueEstaNaTela = () => ({
     id: diario?.id, data: d.data, clima_manha: clima[0], clima_tarde: clima[1], ocorrencias, equipe, atividades,
@@ -343,6 +346,7 @@ function Formulario({ perfil, dados, data, goto, recarregar }) {
 // Cartão de um serviço no diário: meta do dia em destaque e o lançamento.
 function CartaoServico({ l, lancamento, erro, descricao, falta, aoMudar, somenteLeitura, nomePrestador }) {
   const porPercentual = l.forma === 'Percentual'
+  const concluiu = !!lancamento?.concluiu
   const valor = lancamento?.quantidade ?? ''
   const pessoas = lancamento?.qtd_pessoas ?? ''
   const corTag = l.cor === 'red' ? 'solid-red' : l.cor
@@ -408,8 +412,16 @@ function CartaoServico({ l, lancamento, erro, descricao, falta, aoMudar, somente
               onChange={(e) => aoMudar('qtd_pessoas', e.target.value)} />
           </div>
         </div>
+        {/* Terminou a etapa hoje: o dia deste diário vira o término real no cronograma.
+            Sem quantidade lançada, completa com o que faltava. */}
+        <button type="button" className={`btn btn-block etapa-concluida${concluiu ? ' marcada' : ''}`} aria-pressed={!!concluiu}
+          onClick={() => aoMudar(concluiu ? { concluiu: false }
+            : { concluiu: true, ...(String(valor).trim() === '' && falta > 0 ? { quantidade: numeroBR(falta) } : {}) })}>
+          {concluiu ? '✓ Etapa concluída hoje (toque para desfazer)' : 'Etapa concluída'}
+        </button>
         </>
       )}
+      {somenteLeitura && concluiu && <span className="tag green" style={{ marginTop: 8, display: 'inline-block' }}>✓ Etapa concluída neste dia</span>}
       {erro && <p className="acesso-erro" style={{ marginTop: 8 }} role="alert">{erro}</p>}
       {descricao && <p style={{ margin: '10px 0 0', color: 'var(--slate)', fontSize: 15 }}>{descricao}</p>}
     </div>

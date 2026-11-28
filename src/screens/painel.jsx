@@ -80,7 +80,7 @@ function Conteudo({ dados, goto }) {
                   <span>
                     <span className="item-title">{l.nome}</span>
                     <span className="label item-meta" style={{ display: 'block' }}>
-                      {nome(l.responsavel_id)}, {Math.round(l.pct * 100)}% feito, programar até{' '}
+                      {l.responsavel_id ? `${nome(l.responsavel_id)}, ` : ''}{Math.round(l.pct * 100)}% feito, programar até{' '}
                       <span className={l.limitePassouSemComecar ? 'c-red' : ''}>{ddmm(l.limiteProgramar)}</span>
                     </span>
                     {l.pct > 0 && <span className="bar"><i style={{ width: `${l.pct * 100}%` }}></i></span>}

@@ -37,17 +37,18 @@ export function conferirDiario({ data, lancamentos = [], diarioId = null }, serv
   if (!data) erros.data = 'Escolha a data do diário.'
   for (const l of lancamentos) {
     const textoVazio = String(l.quantidade ?? '').trim() === ''
-    if (textoVazio) continue
-    const quantidade = lerNumero(l.quantidade)
+    // "Etapa concluída" vale mesmo sem quantidade no dia (o que faltava pode ter sido feito antes).
+    if (textoVazio && !l.concluiu) continue
+    const quantidade = textoVazio ? 0 : lerNumero(l.quantidade)
     const servico = servicos.find((s) => s.id === l.servico_id)
     if (!servico) { erros[l.servico_id] = 'Este serviço não é desta obra.'; continue }
     if (quantidade === null || quantidade < 0) { erros[l.servico_id] = 'Digite só números, como 12 ou 12,5.'; continue }
-    if (quantidade === 0) continue
+    if (quantidade === 0 && !l.concluiu) continue
     const falta = faltaDoServico(servico, execucoes, diarioId)
     if (quantidade > falta) { erros[l.servico_id] = `Faltam só ${numeroBR(falta)} neste serviço.`; continue }
     const pessoas = lerNumero(l.qtd_pessoas)
     if (!pessoas || pessoas < 1 || !Number.isInteger(pessoas)) { erros[l.servico_id] = 'Diga quantas pessoas trabalharam neste serviço.'; continue }
-    limpos.push({ servico_id: l.servico_id, quantidade, qtd_pessoas: pessoas, descricao: (l.descricao ?? '').trim() })
+    limpos.push({ servico_id: l.servico_id, quantidade, qtd_pessoas: pessoas, descricao: (l.descricao ?? '').trim(), concluiu: !!l.concluiu })
   }
   return { ok: Object.keys(erros).length === 0, erros, lancamentos: limpos }
 }

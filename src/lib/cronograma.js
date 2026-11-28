@@ -96,9 +96,13 @@ export function ordenarCadeia(servicos) {
 // servicos:  [{ id, nome, frente, duracao, deps: [ids], prevista, concluido_em?, inicio_planejado?, termino_planejado? }]
 // As datas planejadas (preenchidas pela sócia na aba Datas) valem como o limite de cada etapa;
 // sem elas, o limite sai da cadeia, contando de trás para frente a partir da entrega.
-// execucoes: [{ servico_id, data, quantidade, status }]  (status = do diário)
+// execucoes: [{ servico_id, data, quantidade, status, concluiu? }]  (status = do diário; concluiu =
+//            "Etapa concluída" marcada no diário: o dia do diário vira o término real)
 // contam:    status de diário que valem para quem está vendo (sócio: Enviado+Aprovado; cliente: Aprovado)
-export function calcularCascata({ servicos, execucoes, obra, hoje, contam = statusQueContam('socio') }) {
+export function calcularCascata({ servicos: lista, execucoes, obra, hoje, contam = statusQueContam('socio') }) {
+  // Com início e término planejados, a duração da etapa é a que a sócia planejou (dias úteis
+  // entre as duas datas), não a do cadastro do serviço: senão a previsão "atrasa" sozinha.
+  const servicos = lista.map((s) => (s.inicio_planejado && s.termino_planejado ? { ...s, duracao: duracaoPlanejada(s) } : s))
   const ordem = ordenarCadeia(servicos)
   const porId = new Map(servicos.map((s) => [s.id, s]))
   const sucessores = new Map(servicos.map((s) => [s.id, []]))
@@ -108,18 +112,18 @@ export function calcularCascata({ servicos, execucoes, obra, hoje, contam = stat
   const real = new Map()
   for (const s of servicos) {
     const lanc = execucoes
-      .filter((e) => e.servico_id === s.id && contam.includes(e.status) && e.quantidade > 0)
+      .filter((e) => e.servico_id === s.id && contam.includes(e.status) && (e.quantidade > 0 || e.concluiu))
       .sort((a, b) => a.data.localeCompare(b.data))
     let acum = 0
     let terminoReal = null
     for (const e of lanc) {
       acum += e.quantidade
-      if (!terminoReal && acum >= s.prevista) terminoReal = e.data
+      if (!terminoReal && (acum >= s.prevista || e.concluiu)) terminoReal = e.data
     }
     if (s.concluido_em) terminoReal = s.concluido_em
     real.set(s.id, {
       executado: acum,
-      pct: Math.min(1, s.prevista ? acum / s.prevista : 0),
+      pct: terminoReal ? 1 : Math.min(1, s.prevista ? acum / s.prevista : 0),
       inicioReal: lanc[0]?.data ?? null,
       terminoReal,
     })
@@ -189,6 +193,12 @@ export function calcularCascata({ servicos, execucoes, obra, hoje, contam = stat
     previsaoEntrega: previsao,
     diasAtrasoEntrega: Math.max(0, diasUteisEntre(obra.data_entrega, previsao)),
   }
+}
+
+// Dias úteis de trabalho entre o início e o término planejados, contando os dois.
+export function duracaoPlanejada({ inicio_planejado: i, termino_planejado: t }) {
+  if (!i || !t) return null
+  return Math.max(1, diasUteisEntre(proximoUtil(i), t) + 1)
 }
 
 // Terminou (ou vai terminar) no prazo planejado? Conta em dias úteis.

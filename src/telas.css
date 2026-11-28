@@ -1179,3 +1179,6 @@ label.foto-add.ocupado { opacity: .6; cursor: progress; }
 .etapa-concluiu input { flex: 1; }
 @media (max-width: 640px) { .etapa-datas-campos { grid-template-columns: 1fr 1fr; } .etapa-datas-campos label:last-child { grid-column: 1 / -1; } }
 .tag.gray { background: var(--line-soft, #eee); color: var(--slate, #666); }
+/* "Etapa concluída" no cartão do serviço do diário (28/11) */
+.etapa-concluida { margin-top: 12px; }
+.etapa-concluida.marcada { background: var(--green-tint); color: var(--green-ink); border-color: var(--green-ink); }

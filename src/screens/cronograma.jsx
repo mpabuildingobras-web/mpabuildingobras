@@ -150,7 +150,7 @@ function DatasDasEtapas({ dados, onSalvo }) {
                     </span></label>
                 </div>
                 {!x.concluido_em && diario && (
-                  <span className="label etapa-dica">Pelos diários, chegou a 100% em {ddmm(diario)}.{' '}
+                  <span className="label etapa-dica">Concluída pelo diário de {ddmm(diario)}.{' '}
                     <button type="button" className="btn-texto" onClick={() => muda(s.id, 'concluido_em', diario)}>Usar esta data</button></span>
                 )}
                 {problema && <span className="acesso-erro">{problema}</span>}
@@ -270,7 +270,7 @@ function Gantt({ dados, goto }) {
                     <div key={l.id} className={`g-row${sel === l.id ? ' sel' : ''}`} onClick={() => setSel(l.id)}>
                       <div className="g-label">
                         <span className="g-nome">{l.nome}</span>
-                        <span className="label">{nome(l.responsavel_id)}, <b className={l.concluido ? 'c-green' : ''}>{Math.round(l.pct * 100)}%</b></span>
+                        <span className="label">{l.responsavel_id ? `${nome(l.responsavel_id)}, ` : ''}<b className={l.concluido ? 'c-green' : ''}>{Math.round(l.pct * 100)}%</b></span>
                       </div>
                       <div className="g-tl" style={{ width: `calc(var(--dw) * ${dias})` }}>
                         <button className={`g-bar${l.concluido ? ' done' : ''}`} style={{ '--s': a, '--n': b - a + 1 }} aria-label={`${l.nome}, ${ddmm(l.inicio)} a ${ddmm(l.termino)}`}>
@@ -291,7 +291,7 @@ function Gantt({ dados, goto }) {
         <div className="panel gantt-info">
           {s ? (
             <>
-              <span className="label">{s.frente}, {nome(s.responsavel_id)}</span>
+              <span className="label">{[s.frente, s.responsavel_id && nome(s.responsavel_id)].filter(Boolean).join(', ')}</span>
               <strong>{s.nome}</strong>
               <div className="gi-grid">
                 <div><span className="label">{s.inicioReal ? 'Início' : 'Início prev.'}</span><b className="num">{ddmm(s.inicio)}</b></div>
