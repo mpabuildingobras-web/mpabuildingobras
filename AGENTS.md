@@ -171,7 +171,9 @@ Nota de passagem entre conversas: atualize ou apague esta seção ao retomar.
 - Saíram do menu (pedido da sócia): Gestão de Obras (virou o Início), Financeiro da obra e Planejamento. O código ficou; para voltar, é recolocar em `MENUS` (`lib/menus.js`) e no `Shell.jsx`. O Avanço do cliente virou o Início dele; o Painel do dia foi para Mais.
 - Corrigido: `HOJE` vinha fixo (03/11/2026) também com o banco. Agora `lib/dados.js` usa a data de Brasília quando `USAR_MOCK` é false.
 - Acessos pelo app (28/11): a tela Usuários grava no banco. Acesso novo = nome, CPF e senha provisória; a pessoa entra com o CPF (vira o e-mail de login `CPF@cpf.mpabuilding.com.br`, `lib/cpf.js`). Criar login e trocar senha de outra pessoa passam pela Edge Function `usuarios` (`supabase/functions/usuarios`, publicada pelo conector em 28/11), que confere se quem pede é sócio ativo; a chave de administrador só existe lá. Continua sem cadastro aberto.
-- 26/11: 2 obras fictícias no banco (AP101 e CASA02, cliente "Cliente Demonstração"), para demonstração. Apagar quando a sócia pedir.
+- Medições no banco (28/11, migration `20261128120000`): `medicoes` + `medicoes_itens` (% e valor por item do orçamento, sobre o ENG.). Regras em `lib/medicoes.js` (planilha, saldo, resumo, contas a receber); gatilho no banco trava item de medição fechada e não deixa passar de 100%. Fechada = conta a pagar do cliente (Contas a pagar) e a receber dos sócios (tela `receber`, todas as obras).
+- Obra de demonstração (28/11): `obras.demonstracao = true`. Não entra no Início, em Contas a receber, no Faturamento nem em nenhuma soma dos sócios. A AP101 é a de demonstração; a CASA02 foi apagada a pedido.
+- 26/11: obras fictícias criadas para demonstração (AP101 ficou como obra de demonstração em 28/11).
 
 **24/11/2026: visual novo, Evolução da obra, importação do estudo, serviços e orçamento no banco**
 

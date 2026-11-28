@@ -104,6 +104,7 @@ Regras que valem para todo o app:
 | Medições | Ver o PDF disponibilizado | pode | · | só ver |
 | Pagamentos (evolução financeira da obra) | Ver quanto já pagou, quanto falta e o próximo pagamento com data | pode | · | só ver |
 | Pagamentos | Agendar a data de um pagamento | pode | · | · |
+| Pagamentos | Ver as contas a receber de todas as obras · A obra de demonstração não entra | pode | · | · |
 | Evolução da obra (físico-financeiro) | Ver o previsto × executado mês a mês, em valor e em % · Cliente: só diários aprovados | pode | · | só ver |
 | Evolução da obra | Ver o gasto lançado contra o estudo de viabilidade, com estouro ou economia projetados | pode | · | · |
 | Compras (cotações) | Ver · Cliente só depois de enviada a ele, com os preços dos fornecedores | pode | · | só ver |
@@ -193,6 +194,8 @@ Mudar uma permissão é mudar, de uma vez: este quadro, o JSON, o `src/lib/permi
 - 24/11/2026 · Manuela · O cliente volta a ver o Orçamento, mas só o valor ENG. de cada etapa e o total; o custo MO continua só dos sócios (no banco, servicos_custos só sócio). Serviços, orçamento e quantitativo passam a morar no banco; o orçamento nasce da importação do Estudo de Viabilidade (modelo Vita Belle).
 
 - 28/11/2026 · Manuela · O sócio cria o acesso pelo próprio app (tela Usuários): nome, CPF e senha provisória; a pessoa entra com o CPF. O sócio também troca a senha de quem esqueceu e pode excluir o acesso de quem nunca lançou nada (antes: só bloquear); quem já lançou continua sendo bloqueado. Continua sem cadastro aberto: só sócio cria login. Obra se exclui só sem diário; diário, só antes de aprovado (como já estava no quadro).
+
+- 28/11/2026 · Manuela · Medições no banco, pelo modelo da planilha de medição dela: o sócio lança o % de cada item do orçamento (100%, 10%...) e fica o saldo; a medição fechada vira conta a pagar do cliente (com vencimento) e conta a receber dos sócios, de todas as obras. Entra a obra de demonstração, que não entra em nenhuma soma dos sócios.
 
 ## Em aberto
 

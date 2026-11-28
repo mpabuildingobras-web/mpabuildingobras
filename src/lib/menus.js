@@ -23,7 +23,8 @@ export const TELAS = {
   servicos: { titulo: 'Serviços', curto: 'Serviços', icone: 'ferramenta' },
   contratados: { titulo: 'Contratados', curto: 'Contrat.', icone: 'equipe' },
   orcamento: { titulo: 'Orçamento', curto: 'Orçam.', icone: 'orcamento' },
-  pagamentos: { titulo: 'Pagamentos', curto: 'Pagar', icone: 'pagamento' },
+  pagamentos: { titulo: 'Contas a pagar', curto: 'Pagar', icone: 'pagamento' },
+  receber: { titulo: 'Contas a receber', curto: 'Receber', icone: 'pagamento' },
   faturamento: { titulo: 'Faturamento', curto: 'Faturam.', icone: 'pagamento' },
   cotacoes: { titulo: 'Compras', curto: 'Compras', icone: 'compras' },
   financeiro: { titulo: 'Financeiro da obra', curto: 'Financeiro', icone: 'fin' },
@@ -42,7 +43,7 @@ export const MENUS = {
     // Dashboard geral na tela inicial; Gestão de Obras, Financeiro da obra e Planejamento saíram do menu
     // (pedido da sócia em 28/11/2026). O código delas continua no projeto, para voltar se precisar.
     barra: ['inicio', 'diario', 'cronograma', 'tarefas'],
-    mais: ['painel', 'evolucao', 'servicos', 'contratados', 'cotacoes', 'medicoes', 'orcamento', 'faturamento', 'fotos', 'obras', 'usuarios', 'perfil'],
+    mais: ['painel', 'receber', 'medicoes', 'evolucao', 'orcamento', 'servicos', 'contratados', 'cotacoes', 'faturamento', 'fotos', 'obras', 'usuarios', 'perfil'],
   },
   auxiliar: {
     barra: ['hoje', 'meusDiarios', 'perfil'],
@@ -58,10 +59,10 @@ export const MENUS = {
 }
 
 // Telas que mostram preço, valor ou custo. O auxiliar não abre nenhuma.
-export const TELAS_COM_DINHEIRO = ['medicoes', 'orcamento', 'pagamentos', 'faturamento', 'cotacoes', 'financeiro', 'evolucao']
+export const TELAS_COM_DINHEIRO = ['medicoes', 'orcamento', 'pagamentos', 'receber', 'faturamento', 'cotacoes', 'financeiro', 'evolucao']
 
 // Telas que mostram custo interno, dados da equipe ou juntam obras. Só sócio.
-export const TELAS_SO_SOCIO = ['faturamento', 'gestao', 'tarefas', 'servicos', 'contratados', 'financeiro', 'cronograma', 'planejamento', 'medicoes', 'obras', 'usuarios']
+export const TELAS_SO_SOCIO = ['receber', 'faturamento', 'gestao', 'tarefas', 'servicos', 'contratados', 'financeiro', 'cronograma', 'planejamento', 'medicoes', 'obras', 'usuarios']
 
 // Telas que não estão no menu, abertas a partir de outra. Herdam a permissão de quem as abre.
 export const SUBTELAS = {
@@ -100,7 +101,7 @@ export function podeAbrir(perfil, tela, bloqueadas = []) {
 }
 
 // Telas que funcionam sem nenhuma obra cadastrada. As outras pedem para cadastrar a primeira.
-const TELAS_SEM_OBRA = ['inicio', 'obras', 'contratados', 'usuarios', 'perfil', 'mais', 'gestao', 'faturamento']
+const TELAS_SEM_OBRA = ['inicio', 'receber', 'obras', 'contratados', 'usuarios', 'perfil', 'mais', 'gestao', 'faturamento']
 
 export function telaPrecisaDeObra(tela, params = {}) {
   if (tela === 'fichaObra') return !params.nova

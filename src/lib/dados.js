@@ -60,6 +60,7 @@ function traduzirErro(error) {
   if (error?.code === '23514') return 'O banco recusou um valor fora da lista permitida. Nada foi salvo.'
   if (error?.code === '23505') return 'Já existe um registro igual (mesmo dia ou mesmo código). Nada foi salvo.'
   if (error?.code === '42501') return 'Sem permissão no banco para isso. Nada foi salvo.'
+  if (error?.code === '23503') return 'Isto já é usado em outro lugar (por exemplo, numa medição) e não pode ser excluído.'
   return `O banco não aceitou: ${msg}`
 }
 const falha = (error) => recusa(traduzirErro(error))
@@ -116,8 +117,8 @@ export const trocarSenha = escolher(mockApi.trocarSenha, async (senha) => {
 // Dados pessoais do contratante (obras_clientes) só vão para sócio.
 function consultaObras(perfil) {
   return perfil === 'socio'
-    ? supabase.from('obras').select('id, codigo, nome, cliente_nome, endereco, data_inicio, data_entrega, situacao, descricao, informacoes, foto, documentos, obras_clientes(telefone, email, documento)')
-    : supabase.from('obras').select('id, codigo, nome, cliente_nome, endereco, data_inicio, data_entrega, situacao, descricao, informacoes, foto, documentos')
+    ? supabase.from('obras').select('id, codigo, nome, cliente_nome, endereco, data_inicio, data_entrega, situacao, descricao, informacoes, foto, documentos, demonstracao, obras_clientes(telefone, email, documento)')
+    : supabase.from('obras').select('id, codigo, nome, cliente_nome, endereco, data_inicio, data_entrega, situacao, descricao, informacoes, foto, documentos, demonstracao')
 }
 
 function achatarObra({ obras_clientes: c, ...obra }) {
@@ -152,6 +153,7 @@ export const salvarObra = escolher(mockApi.salvarObra, async (dados) => {
     codigo: dados.codigo.trim(), nome: dados.nome.trim(), cliente_nome: dados.cliente_nome.trim(), endereco: vazio(dados.endereco),
     data_inicio: dados.data_inicio, data_entrega: dados.data_entrega, situacao: dados.situacao,
     descricao: vazio(dados.descricao), informacoes: vazio(dados.informacoes), foto: dados.foto ?? null, documentos: dados.documentos ?? [],
+    demonstracao: !!dados.demonstracao,
   }
   const jaExiste = existentes.some((o) => o.id === dados.id)
   const { data: obra, error } = jaExiste
@@ -550,15 +552,21 @@ export const definirPrestadorDoServico = escolher(mockApi.definirPrestadorDoServ
 // ---------- Consultas que juntam obras: só sócio, uma consulta por tabela (nunca obra a obra) ----------
 export const buscarBaseFaturamento = escolher(mockApi.buscarBaseFaturamento, async () => {
   if (!ehSocio()) return resposta([])
-  const [o, e, s, v] = await Promise.all([listarObras('socio'), lerExecucoes(null), lerServicos(null), lerValores(null, true)])
+  const [o, e, s, v, m] = await Promise.all([
+    listarObras('socio'), lerExecucoes(null), lerServicos(null), lerValores(null, true),
+    supabase.from('medicoes').select(COLUNAS_MEDICAO),
+  ])
+  if (m.error) return falha(m.error)
   const erro = o.erro ?? e.erro ?? s.erro ?? v.erro
   if (erro) return recusa(erro)
-  return resposta(o.data.map((obra) => ({
+  const medicoes = m.data.map(lerMedicao)
+  // A obra de demonstração não entra em nenhuma soma dos sócios.
+  return resposta(o.data.filter((obra) => !obra.demonstracao).map((obra) => ({
     obra,
     itens: itensComValor(s.data.filter((x) => x.obra_id === obra.id), v.data),
     servicos: servicosDaCadeia(s.data.filter((x) => x.obra_id === obra.id)),
     execucoes: e.data.filter((x) => x.obra_id === obra.id),
-    medicoes: mock.medicoes.filter((m) => m.obra_id === obra.id),
+    medicoes: medicoes.filter((x) => x.obra_id === obra.id),
     custos: mock.custos.filter((k) => k.obra_id === obra.id),
   })))
 })
@@ -690,4 +698,102 @@ export const excluirDiario = escolher(mockApi.excluirDiario, async (id) => {
   const { data, error } = await supabase.from('diarios').delete().eq('id', id).eq('obra_id', obraAtual).select('id')
   if (error) return falha(error)
   return data.length ? resposta({ id }) : recusa('Diário aprovado não se exclui.')
+})
+
+// ---------- Medições ao cliente (banco desde 28/11/2026) ----------
+// Regras em lib/medicoes.js; no banco, um gatilho trava os itens de medição fechada e não deixa
+// um item passar de 100%. O cliente só recebe as Fechadas e Pagas (RLS); o auxiliar, nada.
+const COLUNAS_MEDICAO = 'id, obra_id, numero, data, vencimento, status, data_pagamento, observacao, medicoes_itens(servico_id, percentual, valor)'
+const lerMedicao = ({ medicoes_itens: itens = [], ...m }) => {
+  const lista = itens.map((i) => ({ servico_id: i.servico_id, percentual: Number(i.percentual), valor: Number(i.valor) }))
+  return { ...m, itens: lista, valor_total: Math.round(lista.reduce((t, i) => t + i.valor, 0) * 100) / 100 }
+}
+
+export const listarMedicoes = escolher(mockApi.listarMedicoes, async () => {
+  if (perfilAtual === 'auxiliar' || !obraAtual) return resposta([])
+  const { data, error } = await supabase.from('medicoes').select(COLUNAS_MEDICAO).eq('obra_id', obraAtual).order('numero', { ascending: false })
+  return error ? falha(error) : resposta(data.map(lerMedicao))
+})
+
+// Nova (sem id) ou rascunho em edição. lancamentos: [{ servico_id, percentual, valor }] só com % > 0.
+export const salvarMedicao = escolher(mockApi.salvarMedicao, async ({ id, data, observacao, lancamentos }) => {
+  if (!ehSocio()) return recusa('Só sócio lança medição.')
+  if (!obraAtual) return recusa('Escolha uma obra.')
+  let medicaoId = id
+  if (!medicaoId) {
+    const { data: ultima, error: e1 } = await supabase.from('medicoes').select('numero').eq('obra_id', obraAtual).order('numero', { ascending: false }).limit(1)
+    if (e1) return falha(e1)
+    const { data: nova, error: e2 } = await supabase.from('medicoes')
+      .insert({ obra_id: obraAtual, numero: (ultima[0]?.numero ?? 0) + 1, data, observacao: observacao || null }).select('id').single()
+    if (e2) return falha(e2)
+    medicaoId = nova.id
+  } else {
+    const { error } = await supabase.from('medicoes').update({ data, observacao: observacao || null }).eq('id', medicaoId).eq('obra_id', obraAtual)
+    if (error) return falha(error)
+  }
+  // Os itens são trocados inteiros: o gatilho do banco recusa se a medição já estiver fechada.
+  const { error: e3 } = await supabase.from('medicoes_itens').delete().eq('medicao_id', medicaoId).eq('obra_id', obraAtual)
+  if (e3) return falha(e3)
+  if (lancamentos.length) {
+    const { error: e4 } = await supabase.from('medicoes_itens')
+      .insert(lancamentos.map((l) => ({ obra_id: obraAtual, medicao_id: medicaoId, servico_id: l.servico_id, percentual: l.percentual, valor: l.valor })))
+    if (e4) return falha(e4)
+  }
+  return resposta({ id: medicaoId })
+})
+
+async function mudarMedicao(id, statusAntes, campos) {
+  const { data, error } = await supabase.from('medicoes').update(campos)
+    .eq('id', id).eq('obra_id', obraAtual).eq('status', statusAntes).select('id')
+  if (error) return falha(error)
+  return data.length ? resposta({ id }) : recusa('A medição mudou enquanto você olhava. Recarregue a tela.')
+}
+
+// Fechar = mandar ao cliente, com o vencimento. Os itens ficam travados.
+export const fecharMedicao = escolher(mockApi.fecharMedicao, async (id, vencimento) => {
+  if (!ehSocio()) return recusa('Só sócio fecha medição.')
+  if (!vencimento) return recusa('Escolha a data de vencimento.')
+  return mudarMedicao(id, 'Rascunho', { status: 'Fechada', vencimento })
+})
+
+export const marcarMedicaoPaga = escolher(mockApi.marcarMedicaoPaga, async (id, dataPagamento) => {
+  if (!ehSocio()) return recusa('Só sócio marca pagamento.')
+  if (!dataPagamento) return recusa('Escolha a data em que o cliente pagou.')
+  return mudarMedicao(id, 'Fechada', { status: 'Paga', data_pagamento: dataPagamento })
+})
+
+// Lançou o pagamento errado: volta para "a receber".
+export const desfazerPagamento = escolher(mockApi.desfazerPagamento, async (id) => {
+  if (!ehSocio()) return recusa('Só sócio mexe no pagamento.')
+  return mudarMedicao(id, 'Paga', { status: 'Fechada', data_pagamento: null })
+})
+
+export const mudarVencimento = escolher(mockApi.mudarVencimento, async (id, vencimento) => {
+  if (!ehSocio()) return recusa('Só sócio muda o vencimento.')
+  if (!vencimento) return recusa('Escolha a data de vencimento.')
+  return mudarMedicao(id, 'Fechada', { vencimento })
+})
+
+export const excluirMedicao = escolher(mockApi.excluirMedicao, async (id) => {
+  if (!ehSocio()) return recusa('Só sócio exclui medição.')
+  const { data, error } = await supabase.from('medicoes').delete().eq('id', id).eq('obra_id', obraAtual).eq('status', 'Rascunho').select('id')
+  if (error) return falha(error)
+  return data.length ? resposta({ id }) : recusa('Só medição em rascunho se exclui.')
+})
+
+// Contas a receber: todas as obras do sócio (a de demonstração é tirada em lib/medicoes.js).
+export const buscarBaseReceber = escolher(mockApi.buscarBaseReceber, async () => {
+  if (!ehSocio()) return resposta([])
+  const [o, s, v, m] = await Promise.all([
+    listarObras('socio'), lerServicos(null), lerValores(null, false),
+    supabase.from('medicoes').select(COLUNAS_MEDICAO),
+  ])
+  if (m.error) return falha(m.error)
+  if (o.erro || s.erro || v.erro) return recusa(o.erro ?? s.erro ?? v.erro)
+  const medicoes = m.data.map(lerMedicao)
+  return resposta(o.data.map((obra) => ({
+    obra,
+    itens: itensComValor(s.data.filter((x) => x.obra_id === obra.id), v.data),
+    medicoes: medicoes.filter((x) => x.obra_id === obra.id),
+  })))
 })

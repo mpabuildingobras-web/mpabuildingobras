@@ -225,14 +225,16 @@ export const compromissos = [
   CP('cc1', OBRA_CJF, 'c2', '2026-11-02', 'em_andamento'),
 ]
 
+// Medições ao cliente: em cada item, o % medido nesta medição e o valor (% × valor ENG. do item).
+const MI = (servico_id, percentual, valor) => ({ servico_id, percentual, valor })
 export const medicoes = [
-  { id: 'm1', obra_id: OBRA_AP302, numero: 1, periodo_inicio: '2026-09-29', periodo_fim: '2026-10-09', vencimento: '2026-10-14', status: 'Paga', data_pagamento: '2026-10-14',
-    itens: [['1.1', 'Demolição de revestimentos', '85 m²', 2975], ['1.2', 'Retirada de entulho', '100%', 1800], ['3.1', 'Infra elétrica', '60 m', 1680], ['2.1', 'Hidráulica embutida', '10%', 950], ['9.1', 'Gestão de obra (10%)', '', 740.5]] },
-  { id: 'm2', obra_id: OBRA_AP302, numero: 2, periodo_inicio: '2026-10-12', periodo_fim: '2026-10-23', vencimento: '2026-11-05', status: 'Fechada',
-    itens: [['3.1', 'Infra elétrica', '60 m', 1680], ['2.1', 'Hidráulica embutida', '40%', 3800], ['9.1', 'Gestão de obra (10%)', '', 548]] },
-  { id: 'm3', obra_id: OBRA_AP302, numero: 3, periodo_inicio: '2026-10-26', periodo_fim: '2026-11-06', vencimento: '2026-11-11', status: 'Rascunho',
-    itens: [['2.1', 'Hidráulica embutida', '10%', 950], ['7.1', 'Forro de gesso', '18 m²', 990], ['9.1', 'Gestão de obra (10%)', '', 194]] },
-].map((m) => ({ ...m, valor_total: m.itens.reduce((s, i) => s + i[3], 0) }))
+  { id: 'm1', obra_id: OBRA_AP302, numero: 1, data: '2026-10-09', vencimento: '2026-10-14', status: 'Paga', data_pagamento: '2026-10-14',
+    itens: [MI('s1', 100, 2975), MI('s2', 100, 1800), MI('s4', 50, 1680), MI('s3', 10, 950), MI('s11', 18.8087, 740.5)] },
+  { id: 'm2', obra_id: OBRA_AP302, numero: 2, data: '2026-10-23', vencimento: '2026-11-05', status: 'Fechada',
+    itens: [MI('s4', 50, 1680), MI('s3', 40, 3800), MI('s11', 13.9192, 548)] },
+  { id: 'm3', obra_id: OBRA_AP302, numero: 3, data: '2026-11-06', vencimento: null, status: 'Rascunho',
+    itens: [MI('s3', 10, 950), MI('s9', 27.6923, 990), MI('s11', 4.9276, 194)] },
+].map((m) => ({ ...m, valor_total: Math.round(m.itens.reduce((s, i) => s + i.valor, 0) * 100) / 100 }))
 
 export const cotacoes = [
   { id: 'q1', obra_id: OBRA_AP302, titulo: 'Porcelanato piso — 70 m²', status: 'Aguardando cliente',

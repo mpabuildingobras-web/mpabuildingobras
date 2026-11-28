@@ -18,7 +18,7 @@ import { Faturamento } from '../screens/faturamento'
 import { Fotos } from '../screens/fotos'
 import { Inicio } from '../screens/inicio'
 import { Mais } from '../screens/mais'
-import { MedicaoDetalhe, Medicoes, Pagamentos } from '../screens/medicoes'
+import { MedicaoDetalhe, Medicoes, Pagamentos, Receber } from '../screens/medicoes'
 import { FichaObra, Obras } from '../screens/obras'
 import { Orcamento } from '../screens/orcamento'
 import { Painel } from '../screens/painel'
@@ -76,6 +76,7 @@ export default function Shell({ usuario, onSair }) {
     case 'medicoes': body = <Medicoes {...p} />; break
     case 'medicao': body = <MedicaoDetalhe {...p} />; break
     case 'pagamentos': body = <Pagamentos {...p} />; break
+    case 'receber': body = <Receber {...p} />; break
     case 'cotacoes': body = <Cotacoes {...p} />; break
     case 'evolucao': body = <Evolucao {...p} />; break
     case 'fotos': body = <Fotos {...p} />; break

@@ -1102,3 +1102,45 @@ button.item:hover { box-shadow: 0 2px 4px rgba(22, 22, 22, .04), 0 10px 24px rgb
 }
 .btn-excluir:hover { background: #FBDADA; }
 .btn-excluir:disabled { opacity: .6; cursor: default; }
+
+/* Medições (28/11/2026): a planilha de medição em cartão. No celular, cada item vira um bloco. */
+.med-tabela { background: var(--white); border: 1px solid var(--borda-cartao); border-radius: var(--raio); box-shadow: var(--sombra-cartao); overflow: hidden; }
+.med-cab { display: none; }
+.med-grupo-nome { padding: 14px 16px 4px; }
+.med-linha { display: grid; gap: 6px; padding: 12px 16px; border-top: 1px solid var(--line-soft); }
+.med-linha.cheio { opacity: .62; }
+.med-item { font-weight: 600; line-height: 1.3; }
+.med-item small { display: block; margin-top: 3px; font-weight: 500; }
+.med-val { display: flex; justify-content: space-between; font-size: 14px; }
+.med-val::before { content: attr(data-rotulo); color: var(--slate); font-weight: 500; }
+.med-lanca { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.med-input { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
+.med-input input { width: 74px; min-height: 40px; text-align: right; font-weight: 700; }
+.med-tudo { min-height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); font: 700 13px var(--sans); cursor: pointer; }
+.med-lanca .acesso-erro { flex-basis: 100%; }
+.med-total { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 16px; border-top: 2px solid var(--ink); background: #FAFAF8; }
+.med-total > span:first-child { font-weight: 800; }
+.med-total b { font-size: 20px; font-weight: 800; }
+.med-total .label { grid-column: 1 / -1; }
+@media (min-width: 900px) {
+  .med-cab, .med-linha { display: grid; grid-template-columns: minmax(220px, 2.4fr) 1fr .8fr 1.8fr 1fr; align-items: center; gap: 12px; }
+  .med-cab { padding: 12px 16px; font: 700 12px var(--sans); letter-spacing: .05em; text-transform: uppercase; color: #7A7A7A; border-bottom: 1px solid var(--line-soft); }
+  .med-cab-ver, .med-linha-ver { grid-template-columns: minmax(260px, 3fr) 1fr 1fr 1fr; }
+  .med-val { justify-content: flex-end; }
+  .med-val::before { content: none; }
+}
+
+/* Contas a pagar (cliente): o próximo pagamento em destaque */
+.pag-proximo { display: grid; gap: 4px; padding: 20px; border-radius: var(--raio); background: var(--ink); color: var(--white); }
+.pag-proximo .label { color: rgba(255, 255, 255, .6); }
+.pag-proximo strong { font-size: 32px; font-weight: 800; letter-spacing: -.03em; }
+.pag-proximo span:last-child { color: rgba(255, 255, 255, .8); }
+.pag-proximo.vencido { background: var(--red-ink); }
+.pag-proximo.em-dia { background: var(--green-tint); color: var(--green-ink); }
+.pag-proximo.em-dia .label { color: var(--green-ink); }
+.pag-proximo.em-dia strong { font-size: 20px; }
+.rec-valor { display: grid; justify-items: end; gap: 6px; }
+.rec-valor b { font-size: 17px; }
+.dash-pagar { display: grid; gap: 4px; text-align: left; font: inherit; color: inherit; cursor: pointer; border-left: 4px solid var(--amber); }
+.dash-pagar b { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+.dash-pagar.vencido { border-left-color: var(--red); }

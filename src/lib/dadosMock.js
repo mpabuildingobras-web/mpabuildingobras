@@ -225,7 +225,7 @@ export function excluirServico(id) {
   if (!ehSocio()) return recusa('Só sócio exclui serviços.')
   const s = daObra(mock.servicos).find((x) => x.id === id)
   if (!s) return recusa('Serviço não encontrado nesta obra.')
-  if (daObra(mock.medicoes).some((m) => m.itens.some(([numero]) => numero === s.numero_item))) return recusa('Este serviço já entrou numa medição e não pode ser excluído.')
+  if (daObra(mock.medicoes).some((m) => m.itens.some((i) => i.servico_id === s.id))) return recusa('Este serviço já entrou numa medição e não pode ser excluído.')
   const impedimento = impedimentoParaExcluir(s, daObra(mock.servicos), mock.execucoesComStatus())
   if (impedimento) return recusa(impedimento)
   mock.servicos.splice(mock.servicos.indexOf(s), 1)
@@ -454,6 +454,47 @@ export function buscarOrcamento() {
   if (!cab || (ehCliente() && !cab.importado_em)) return resposta(null)
   const itens = mock.itensDoOrcamento(obraAtual).map((i) => (ehSocio() ? i : { ...i, custo_mo: undefined }))
   return resposta({ ...cab, itens })
+}
+
+const medicaoDaObra = (id) => daObra(mock.medicoes).find((m) => m.id === id)
+const somaItens = (itens) => Math.round(itens.reduce((t, i) => t + i.valor, 0) * 100) / 100
+
+export function salvarMedicao({ id, data, observacao, lancamentos }) {
+  if (!ehSocio()) return recusa('Só sócio lança medição.')
+  let m = id ? medicaoDaObra(id) : null
+  if (id && (!m || m.status !== 'Rascunho')) return recusa('Medição fechada não muda. Para corrigir, crie a próxima medição.')
+  if (!m) {
+    const numero = Math.max(0, ...daObra(mock.medicoes).map((x) => x.numero)) + 1
+    m = { id: novoId('m'), obra_id: obraAtual, numero, status: 'Rascunho', vencimento: null, data_pagamento: null }
+    mock.medicoes.push(m)
+  }
+  Object.assign(m, { data, observacao: observacao || null, itens: lancamentos.map((l) => ({ ...l })) })
+  m.valor_total = somaItens(m.itens)
+  return resposta({ id: m.id })
+}
+
+function mudarMedicaoMock(id, antes, campos) {
+  const m = medicaoDaObra(id)
+  if (!m || m.status !== antes) return recusa('A medição mudou enquanto você olhava. Recarregue a tela.')
+  Object.assign(m, campos)
+  return resposta({ id })
+}
+export const fecharMedicao = (id, vencimento) => (!ehSocio() ? recusa('Só sócio fecha medição.') : !vencimento ? recusa('Escolha a data de vencimento.') : mudarMedicaoMock(id, 'Rascunho', { status: 'Fechada', vencimento }))
+export const marcarMedicaoPaga = (id, d) => (!ehSocio() ? recusa('Só sócio marca pagamento.') : !d ? recusa('Escolha a data em que o cliente pagou.') : mudarMedicaoMock(id, 'Fechada', { status: 'Paga', data_pagamento: d }))
+export const desfazerPagamento = (id) => (!ehSocio() ? recusa('Só sócio mexe no pagamento.') : mudarMedicaoMock(id, 'Paga', { status: 'Fechada', data_pagamento: null }))
+export const mudarVencimento = (id, v) => (!ehSocio() ? recusa('Só sócio muda o vencimento.') : mudarMedicaoMock(id, 'Fechada', { vencimento: v }))
+export function excluirMedicao(id) {
+  if (!ehSocio()) return recusa('Só sócio exclui medição.')
+  const m = medicaoDaObra(id)
+  if (!m || m.status !== 'Rascunho') return recusa('Só medição em rascunho se exclui.')
+  mock.medicoes.splice(mock.medicoes.indexOf(m), 1)
+  return resposta({ id })
+}
+export function buscarBaseReceber() {
+  if (!ehSocio()) return resposta([])
+  return resposta(mock.obras.map((obra) => ({
+    obra, itens: mock.itensDoOrcamento(obra.id), medicoes: mock.medicoes.filter((m) => m.obra_id === obra.id),
+  })))
 }
 
 export function listarMedicoes() {

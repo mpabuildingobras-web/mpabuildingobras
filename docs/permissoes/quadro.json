@@ -570,6 +570,15 @@
       "cliente": "·",
       "sensivel": true
     },
+    "pagamentos.receber": {
+      "assunto": "Pagamentos (evolução financeira da obra)",
+      "acao": "Ver as contas a receber de todas as obras",
+      "condicao": "A obra de demonstração não entra",
+      "socio": "pode",
+      "auxiliar": "·",
+      "cliente": "·",
+      "sensivel": true
+    },
     "evolucao.ver": {
       "assunto": "Evolução da obra (físico-financeiro)",
       "acao": "Ver o previsto × executado mês a mês, em valor e em %",

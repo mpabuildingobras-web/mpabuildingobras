@@ -13,7 +13,8 @@
     "foto",
     "documentos",
     "created_at",
-    "updated_at"
+    "updated_at",
+    "demonstracao"
   ],
   "obras_clientes": [
     "id",
@@ -153,6 +154,27 @@
     "quantidade",
     "unidade",
     "texto",
+    "created_at"
+  ],
+  "medicoes": [
+    "id",
+    "obra_id",
+    "numero",
+    "data",
+    "vencimento",
+    "status",
+    "data_pagamento",
+    "observacao",
+    "created_at",
+    "updated_at"
+  ],
+  "medicoes_itens": [
+    "id",
+    "obra_id",
+    "medicao_id",
+    "servico_id",
+    "percentual",
+    "valor",
     "created_at"
   ]
 }

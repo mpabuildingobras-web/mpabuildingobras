@@ -64,7 +64,8 @@ export function resumirObra({ obra, servicos, execucoes, diarios = [], tarefas =
 // Todas as obras (sócio). base: uma entrada por obra { obra, servicos, execucoes, diarios, tarefas }.
 export function montarDashboard(base, hoje) {
   const obras = base
-    .filter(({ obra }) => obra.situacao !== 'Concluída')
+    // A obra de demonstração (só para mostrar o app) e as concluídas não entram.
+    .filter(({ obra }) => obra.situacao !== 'Concluída' && !obra.demonstracao)
     .map((b) => resumirObra(b, hoje, 'socio'))
   const comServicos = obras.filter((o) => o.totalServicos > 0)
   const media = (campo) => (comServicos.length ? comServicos.reduce((s, o) => s + o[campo], 0) / comServicos.length : 0)

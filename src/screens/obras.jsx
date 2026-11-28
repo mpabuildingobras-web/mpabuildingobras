@@ -44,6 +44,7 @@ export function Obras({ usuario, goto }) {
                 {o.foto ? <img src={o.foto} alt="" /> : <Icon nome="obra" tamanho={44} />}
                 <span className="obra-card-tags">
                   <span className={`tag ${corDaSituacao(o.situacao)}`}>{o.situacao}</span>
+                  {o.demonstracao && <span className="tag amber">Demonstração</span>}
                   {o.id === obraId && <span className="tag slate">Aberta agora</span>}
                 </span>
               </span>
@@ -172,6 +173,10 @@ export function FichaObra({ params, goto }) {
               </div>
               {Campo({ c: 'data_inicio', rotulo: 'Início', tipo: 'date' })}
               {Campo({ c: 'data_entrega', rotulo: 'Data-meta de entrega', tipo: 'date' })}
+              <label className="check full">
+                <input type="checkbox" checked={!!form.demonstracao} onChange={(e) => setForm({ ...form, demonstracao: e.target.checked })} />
+                <span>Obra de demonstração: serve só para mostrar o app e não entra no Início, nas contas a receber nem em nenhuma soma</span>
+              </label>
             </div>
           </div>
           <div className="section">
@@ -213,6 +218,7 @@ export function FichaObra({ params, goto }) {
               <div className="tags">
                 <span className="tag slate">{obra.codigo}</span>
                 <span className={`tag ${corDaSituacao(obra.situacao)}`}>{obra.situacao}</span>
+                {obra.demonstracao && <span className="tag amber">Demonstração</span>}
               </div>
             </div>
             <button className="btn" onClick={() => { setForm(obra); setEditando(true) }}>Editar</button>

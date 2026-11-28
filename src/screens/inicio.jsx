@@ -1,9 +1,9 @@
 import { Carregando, Icon, Vazio, useCarregar } from '../components'
-import { HOJE, buscarBaseGestao, carregarCronograma, listarDiarios, listarFotos } from '../lib/dados'
+import { HOJE, buscarBaseGestao, carregarCronograma, listarDiarios, listarFotos, listarMedicoes } from '../lib/dados'
 import { montarDashboard, resumirObra, saudacao } from '../lib/dashboard'
-import { ddmm } from '../lib/formato'
+import { dataBR, ddmm } from '../lib/formato'
 import { useObra } from '../lib/ObraContext'
-import { porcento } from '../lib/orcamento'
+import { porcento, reais } from '../lib/orcamento'
 import { carregarResumoOrcamento } from './orcamento'
 
 // Tela inicial (Dashboard). Sócio: todas as obras. Cliente: só a obra dele, só o aprovado.
@@ -153,8 +153,8 @@ function InicioSocio({ usuario, goto }) {
 
 // ---------- Cliente ----------
 async function carregarCliente() {
-  const [r, c, dl, f] = await Promise.all([carregarResumoOrcamento('cliente'), carregarCronograma(), listarDiarios(), listarFotos()])
-  const erro = r.erro ?? c.erro ?? dl.erro ?? f.erro
+  const [r, c, dl, f, m] = await Promise.all([carregarResumoOrcamento('cliente'), carregarCronograma(), listarDiarios(), listarFotos(), listarMedicoes()])
+  const erro = r.erro ?? c.erro ?? dl.erro ?? f.erro ?? m.erro
   if (erro) return { data: null, erro }
   const { obra, servicos, execucoes } = c.data
   if (!obra) return { data: { obra: null }, erro: null }
@@ -164,6 +164,8 @@ async function carregarCliente() {
       resumo: r.data.resumo ?? null,
       obraResumo: resumirObra({ obra, servicos, execucoes, diarios: dl.data }, HOJE, 'cliente'),
       fotos: f.data,
+      // A próxima conta a pagar (medição fechada e ainda não paga), a que vence primeiro.
+      proximoPagamento: (m.data ?? []).filter((x) => x.status === 'Fechada').sort((a, b) => a.vencimento.localeCompare(b.vencimento))[0] ?? null,
     },
     erro: null,
   }
@@ -204,6 +206,13 @@ function InicioCliente({ usuario, goto }) {
             <Vazio icone="home" titulo="A obra ainda não começou" texto="Assim que o cronograma estiver pronto e o primeiro diário for aprovado, o avanço aparece aqui." />
           ) : (
             <div className="dash-cliente">
+              {d.proximoPagamento && (
+                <button className={`panel dash-bloco dash-largo dash-pagar ${d.proximoPagamento.vencimento < HOJE ? 'vencido' : ''}`} onClick={() => goto('pagamentos')}>
+                  <span className="label">{d.proximoPagamento.vencimento < HOJE ? 'Pagamento vencido' : 'Próximo pagamento'}</span>
+                  <b className="num">{reais(d.proximoPagamento.valor_total)}</b>
+                  <span>Medição {d.proximoPagamento.numero} · vence em {dataBR(d.proximoPagamento.vencimento)}</span>
+                </button>
+              )}
               <div className="panel dash-bloco">
                 <h2>Acontecendo agora</h2>
                 {o.emAndamento.length === 0 ? <p className="label">Nenhum serviço em andamento hoje.</p> : o.emAndamento.map((s) => (
