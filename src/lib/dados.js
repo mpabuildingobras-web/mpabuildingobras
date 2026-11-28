@@ -161,10 +161,15 @@ export const salvarObra = escolher(mockApi.salvarObra, async (dados) => {
     demonstracao: !!dados.demonstracao,
   }
   const jaExiste = existentes.some((o) => o.id === dados.id)
-  const { data: obra, error } = jaExiste
-    ? await supabase.from('obras').update(linha).eq('id', dados.id).select('id').single()
-    : await supabase.from('obras').insert(linha).select('id').single()
+  // Obra nova: o id nasce aqui e o insert vai sem "devolver a linha". Pedir a linha de volta
+  // (select) falhava com "sem permissão": a regra de leitura (minhas_obras) ainda não enxerga
+  // a obra dentro do mesmo comando que a cria (corrigido em 28/11/2026).
+  const id = jaExiste ? dados.id : crypto.randomUUID()
+  const { error } = jaExiste
+    ? await supabase.from('obras').update(linha).eq('id', id)
+    : await supabase.from('obras').insert({ ...linha, id })
   if (error) return falha(error)
+  const obra = { id }
   const { error: erroCliente } = await supabase.from('obras_clientes').upsert(
     { obra_id: obra.id, telefone: vazio(dados.cliente_telefone), email: vazio(dados.cliente_email), documento: vazio(dados.cliente_documento) },
     { onConflict: 'obra_id' },
