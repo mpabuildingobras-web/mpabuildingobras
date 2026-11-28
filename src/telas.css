@@ -1092,3 +1092,13 @@ button.item:hover { box-shadow: 0 2px 4px rgba(22, 22, 22, .04), 0 10px 24px rgb
 .usu-senha { border-top: 1px solid var(--line-soft); padding-top: 14px; margin-top: 6px; display: grid; gap: 6px; }
 .usu-senha-linha { display: flex; gap: 8px; flex-wrap: wrap; }
 .usu-senha-linha input { flex: 1; min-width: 200px; }
+
+/* Excluir (28/11/2026): discreto, vermelho, sempre com confirmação antes */
+.zona-excluir { display: grid; gap: 6px; justify-items: start; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.btn-excluir {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px;
+  border: 1px solid #F3C4C4; border-radius: var(--raio-btn); background: var(--red-tint); color: var(--red-ink);
+  font: 700 14px var(--sans); cursor: pointer;
+}
+.btn-excluir:hover { background: #FBDADA; }
+.btn-excluir:disabled { opacity: .6; cursor: default; }

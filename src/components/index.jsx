@@ -5,6 +5,7 @@ const linha = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLi
 
 const ICONES = {
   home: <path {...linha} d="M3 11 12 4l9 7v9h-6v-6H9v6H3z" />,
+  lixeira: <path {...linha} d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />,
   sair: <path {...linha} d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" />,
   diario: <path {...linha} d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6zM6 3v18M9.5 8h5M9.5 12h5" />,
   lista: <path {...linha} d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,

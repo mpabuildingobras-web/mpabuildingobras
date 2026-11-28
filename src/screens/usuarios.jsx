@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Carregando, Titulo, useAviso, useCarregar, useOcupado } from '../components'
+import { Carregando, Icon, Titulo, useAviso, useCarregar, useOcupado } from '../components'
 import { cpfDoEmail, formatarCpf, loginVisivel } from '../lib/cpf'
-import { listarUsuarios, salvarUsuario, trocarSenhaDeUsuario } from '../lib/dados'
+import { excluirUsuario, listarUsuarios, salvarUsuario, trocarSenhaDeUsuario } from '../lib/dados'
 import { TELAS, telasConfiguraveis } from '../lib/menus'
 import { useObra } from '../lib/ObraContext'
 import { ROLES, ROTULO_ROLE, SENHA_MINIMA } from '../lib/usuarios'
@@ -53,7 +53,8 @@ export function Usuarios({ usuario: eu }) {
                 texto: `Olá, ${d.nome.split(' ')[0]}! Seu acesso ao app da MPA Building:\n${ENDERECO_DO_APP}\nCPF: ${formatarCpf(d.cpf)}\nSenha: ${d.senha}\nNo primeiro acesso, troque a senha em "Meu perfil".`,
               })
             }}
-            onSenhaTrocada={() => avisar('Senha trocada. Avise a pessoa da senha nova.')} />
+            onSenhaTrocada={() => avisar('Senha trocada. Avise a pessoa da senha nova.')}
+            onExcluido={() => { setEditando(null); estado.recarregar(); avisar('Acesso excluído.') }} />
         </div>
       )}
 
@@ -82,7 +83,7 @@ export function Usuarios({ usuario: eu }) {
   )
 }
 
-function FormUsuario({ inicial, obras, eu, onSalvo, onCancelar, onSenhaTrocada }) {
+function FormUsuario({ inicial, obras, eu, onSalvo, onCancelar, onSenhaTrocada, onExcluido }) {
   const [d, setD] = useState(inicial)
   const [erros, setErros] = useState({})
   const [falha, setFalha] = useState('')
@@ -111,6 +112,13 @@ function FormUsuario({ inicial, obras, eu, onSalvo, onCancelar, onSenhaTrocada }
     setSenhaNova('')
     onSenhaTrocada()
   }
+  const [excluindo, rodarExclusao] = useOcupado()
+  const excluir = () => rodarExclusao(async () => {
+    if (!window.confirm(`Excluir o acesso de ${inicial.nome}? A pessoa não entra mais e isso não pode ser desfeito.`)) return
+    const r = await excluirUsuario(inicial.id)
+    if (r.erro) return setFalha(r.erro)
+    onExcluido()
+  })
   const cpf = cpfDoEmail(inicial.email)
   return (
     <form className="panel form-painel" onSubmit={(e) => rodar(() => salvar(e))} noValidate>
@@ -189,6 +197,15 @@ function FormUsuario({ inicial, obras, eu, onSalvo, onCancelar, onSenhaTrocada }
             <button type="button" className="btn" disabled={trocando} onClick={() => rodarTroca(trocarSenha)}>{trocando ? 'Trocando…' : 'Trocar senha'}</button>
           </div>
           {erroSenha && <span className="acesso-erro" role="alert">{erroSenha}</span>}
+        </div>
+      )}
+
+      {!novo && !souEu && (
+        <div className="full zona-excluir">
+          <button type="button" className="btn-excluir" disabled={excluindo} onClick={excluir}>
+            <Icon nome="lixeira" tamanho={18} />{excluindo ? 'Excluindo…' : 'Excluir acesso'}
+          </button>
+          <span className="form-nota">Só para quem nunca lançou nada no app. Quem já lançou, deixe como Bloqueado.</span>
         </div>
       )}
     </form>

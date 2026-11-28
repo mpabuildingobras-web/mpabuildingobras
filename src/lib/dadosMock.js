@@ -533,6 +533,32 @@ export function buscarBaseGestao() {
 }
 
 // ---------- Usuários (só sócios) ----------
+export function excluirUsuario(id) {
+  if (!ehSocio()) return recusa('Só sócio exclui acesso.')
+  const i = mock.usuarios.findIndex((x) => x.id === id)
+  if (i < 0) return recusa('Usuário não encontrado.')
+  mock.usuarios.splice(i, 1)
+  for (let j = mock.membros.length - 1; j >= 0; j--) if (mock.membros[j].usuario_id === id) mock.membros.splice(j, 1)
+  return resposta({ id })
+}
+
+export function excluirObra(id) {
+  if (!ehSocio()) return recusa('Só sócio exclui obra.')
+  if (mock.diarios.some((d) => d.obra_id === id)) return recusa('Esta obra já tem diário lançado: não pode ser excluída. Mude a situação para Concluída.')
+  const i = mock.obras.findIndex((o) => o.id === id)
+  if (i < 0) return recusa('Obra não encontrada.')
+  mock.obras.splice(i, 1)
+  return resposta({ id })
+}
+
+export function excluirDiario(id) {
+  if (!ehSocio()) return recusa('Só sócio exclui diário.')
+  const i = mock.diarios.findIndex((d) => d.id === id)
+  if (i < 0 || mock.diarios[i].status === STATUS_DIARIO.aprovado) return recusa('Diário aprovado não se exclui.')
+  mock.diarios.splice(i, 1)
+  return resposta({ id })
+}
+
 export function trocarSenhaDeUsuario(id, senha) {
   if (!ehSocio()) return recusa('Só sócio troca a senha de outra pessoa.')
   const u = mock.usuarios.find((x) => x.id === id)

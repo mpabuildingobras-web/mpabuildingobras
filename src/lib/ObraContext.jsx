@@ -42,7 +42,15 @@ export function ObraProvider({ usuario, children }) {
   // Depois de criar ou editar uma obra: o seletor e as listas mostram o dado novo.
   const recarregarObras = async () => {
     const { data, erro: falhou } = await listarObras(usuario.role, usuario.id)
-    if (!falhou) setObras(data)
+    if (falhou) return
+    setObras(data)
+    // A obra escolhida foi excluída: passa para outra (ou nenhuma).
+    if (obraId && !data.some((o) => o.id === obraId)) {
+      const id = escolherObraInicial(data, null)
+      definirObraAtual(id)
+      guardar(usuario.id, id)
+      setObraId(id)
+    }
   }
 
   if (erro && !obras) {

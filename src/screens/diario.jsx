@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Carregando, Icon, Titulo, Vazio, useAviso, useCarregar, useOcupado } from '../components'
 import {
   HOJE, aprovarDiario, buscarDiario, buscarDiarioDoDia, carregarCronograma, devolverDiario,
-  enviarDiario, listarContratados, listarDiarios, salvarDiario,
+  enviarDiario, excluirDiario, listarContratados, listarDiarios, salvarDiario,
 } from '../lib/dados'
 import { calcularCascata, statusQueContam } from '../lib/cronograma'
 import { ACOES_DIARIO, STATUS_DIARIO, acoesDoDiario, botoesDePercentual, obraAceitaDiario, pedeAcao } from '../lib/diario'
@@ -80,7 +80,7 @@ export function DiarioDia({ perfil, params, goto }) {
   )
 }
 
-function Formulario({ perfil, dados, data, recarregar }) {
+function Formulario({ perfil, dados, data, goto, recarregar }) {
   const { diario, obra, servicos, execucoes, contratados } = dados
   const [aviso, avisar] = useAviso()
   const [salvando, rodar] = useOcupado()
@@ -135,6 +135,12 @@ function Formulario({ perfil, dados, data, recarregar }) {
     recarregar()
   })
 
+  const excluir = () => rodar(async () => {
+    if (!window.confirm('Excluir este diário? Saem junto a equipe, os lançamentos e as fotos. Isso não pode ser desfeito.')) return
+    const r = await excluirDiario(d.id)
+    if (r.erro) { avisar(r.erro); return }
+    goto('diario')
+  })
   const aprovar = () => rodar(async () => {
     const r = await aprovarDiario(d.id)
     if (r.erro) { avisar(r.erro); return }
@@ -258,6 +264,14 @@ function Formulario({ perfil, dados, data, recarregar }) {
               <textarea id="motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: faltou a foto do teste de estanqueidade" />
             </div>
           </div>
+        </div>
+      )}
+      {perfil === 'socio' && diario && d.status !== STATUS_DIARIO.aprovado && (
+        <div className="section zona-excluir">
+          <button className="btn-excluir" disabled={salvando} onClick={excluir}>
+            <Icon nome="lixeira" tamanho={18} />Excluir diário
+          </button>
+          <span className="form-nota">Só antes de aprovar. Saem junto a equipe, os lançamentos e as fotos deste dia.</span>
         </div>
       )}
       {acoes !== ACOES_DIARIO.nenhuma && (

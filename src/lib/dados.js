@@ -669,3 +669,25 @@ export const trocarSenhaDeUsuario = escolher(mockApi.trocarSenhaDeUsuario, async
   if (!senha || senha.length < SENHA_MINIMA) return recusa(`A senha precisa de pelo menos ${SENHA_MINIMA} caracteres.`)
   return chamarFuncaoUsuarios({ acao: 'senha', id, senha })
 })
+
+// ---------- Excluir (28/11/2026) ----------
+// Acesso e obra passam pela função do servidor: apagar um login pede a chave de administrador,
+// e apagar uma obra mexe em tabelas que o app não apaga direto (custos MO, quantitativo).
+// A função só exclui o que não tem histórico; o resto se bloqueia (acesso) ou fica (obra com diário).
+export const excluirUsuario = escolher(mockApi.excluirUsuario, async (id) => {
+  if (!ehSocio()) return recusa('Só sócio exclui acesso.')
+  return chamarFuncaoUsuarios({ acao: 'excluir', id })
+})
+
+export const excluirObra = escolher(mockApi.excluirObra, async (id) => {
+  if (!ehSocio()) return recusa('Só sócio exclui obra.')
+  return chamarFuncaoUsuarios({ acao: 'excluir_obra', id })
+})
+
+// Diário: o sócio apaga enquanto não foi aprovado (RLS); equipe, lançamentos e fotos saem junto.
+export const excluirDiario = escolher(mockApi.excluirDiario, async (id) => {
+  if (!ehSocio()) return recusa('Só sócio exclui diário.')
+  const { data, error } = await supabase.from('diarios').delete().eq('id', id).eq('obra_id', obraAtual).select('id')
+  if (error) return falha(error)
+  return data.length ? resposta({ id }) : recusa('Diário aprovado não se exclui.')
+})

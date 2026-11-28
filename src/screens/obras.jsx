@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Carregando, Icon, Titulo, useAviso, useCarregar, useOcupado } from '../components'
-import { HOJE, buscarOrcamento, buscarBaseGestao, listarContratados, salvarObra } from '../lib/dados'
+import { HOJE, buscarOrcamento, buscarBaseGestao, excluirObra, listarContratados, salvarObra } from '../lib/dados'
 import { diasUteisEntre } from '../lib/cronograma'
 import { corDaSituacao, dataBR } from '../lib/formato'
 import { montarAlocacoes } from '../lib/gestao'
@@ -112,6 +112,13 @@ export function FichaObra({ params, goto }) {
     avisar('Documento listado. O arquivo fica guardado de verdade quando o banco entrar.')
   }
 
+  const excluir = async () => {
+    if (!window.confirm(`Excluir a obra ${obra.codigo}? Saem junto o cronograma, o orçamento e quem pode ver. Isso não pode ser desfeito.`)) return
+    const r = await excluirObra(obra.id)
+    if (r.erro) return avisar(r.erro)
+    await recarregarObras()
+    goto('obras')
+  }
   const salvar = async (e) => {
     e.preventDefault()
     const r = await salvarObra({ ...form, codigo: form.codigo.trim() })
@@ -189,6 +196,14 @@ export function FichaObra({ params, goto }) {
             <button type="button" className="btn" onClick={() => (nova ? goto('obras') : (setForm(obra), setErros({}), setEditando(false)))}>Cancelar</button>
             <button type="submit" className="btn btn-primary" disabled={salvando}>{salvando ? 'Salvando…' : nova ? 'Cadastrar obra' : 'Salvar'}</button>
           </div>
+          {!nova && (
+            <div className="section zona-excluir">
+              <button type="button" className="btn-excluir" disabled={salvando} onClick={() => rodar(excluir)}>
+                <Icon nome="lixeira" tamanho={18} />Excluir obra
+              </button>
+              <span className="form-nota">Só obra sem nenhum diário lançado. Obra com diário: mude a situação para Concluída.</span>
+            </div>
+          )}
         </form>
       ) : (
         <>

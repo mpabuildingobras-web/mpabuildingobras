@@ -141,8 +141,8 @@
     "usuarios.apagar": {
       "assunto": "Usuários",
       "acao": "Apagar",
-      "condicao": "Não se apaga: bloqueia",
-      "socio": "·",
+      "condicao": "Só quem nunca lançou nada; quem já lançou, bloqueia. Ninguém apaga a si mesmo",
+      "socio": "pode",
       "auxiliar": "·",
       "cliente": "·",
       "sensivel": true
