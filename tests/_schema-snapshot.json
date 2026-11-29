@@ -206,7 +206,9 @@
     "titulo",
     "status",
     "escolhida",
-    "created_at"
+    "created_at",
+    "escolhida_por",
+    "escolhida_em"
   ],
   "cotacoes_propostas": [
     "id",
@@ -217,7 +219,10 @@
     "prazo",
     "condicoes",
     "ordem",
-    "created_at"
+    "created_at",
+    "frete",
+    "observacao",
+    "arquivo"
   ],
   "cotacoes_comentarios": [
     "id",
@@ -238,5 +243,23 @@
     "pago",
     "contratado_id",
     "created_at"
+  ],
+  "cotacoes_itens": [
+    "id",
+    "obra_id",
+    "cotacao_id",
+    "descricao",
+    "unidade",
+    "quantidade",
+    "ordem",
+    "created_at"
+  ],
+  "cotacoes_precos": [
+    "id",
+    "obra_id",
+    "cotacao_id",
+    "proposta_id",
+    "item_id",
+    "valor_unitario"
   ]
 }

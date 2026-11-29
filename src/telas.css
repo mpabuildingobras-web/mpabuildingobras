@@ -1188,3 +1188,46 @@ label.foto-add.ocupado { opacity: .6; cursor: progress; }
 .ficha-doc-nome { text-align: left; padding: 0; font: inherit; color: var(--ink); text-decoration: underline; cursor: pointer; }
 .ficha-doc-tirar { margin-left: auto; display: inline-flex; color: var(--slate); }
 .ficha-bloco .ficha-doc .ficha-doc-tirar { align-self: center; margin: 0 0 0 auto; padding: 4px; min-height: 0; height: auto; line-height: 1; }
+
+/* ---------- Compras: quadro de concorrência (28/11, noite) ---------- */
+.cot-corpo { padding: 4px 0 14px; }
+.cot-tabela-rola { overflow-x: auto; margin: 8px 0; border: 1px solid var(--line-soft); border-radius: 10px; background: #fff; }
+.cot-tabela { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 14px; }
+.cot-tabela th, .cot-tabela td { padding: 8px 10px; border-bottom: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
+.cot-tabela thead th { background: var(--ink); color: #fff; font-weight: 700; white-space: nowrap; }
+.cot-tabela thead th.escolhido { background: var(--red-ink, #c8102e); }
+.cot-tabela thead .tag { margin-left: 6px; }
+.cot-tabela td.num { text-align: right; white-space: nowrap; }
+.cot-tabela .cot-item { min-width: 180px; position: sticky; left: 0; background: #fff; z-index: 1; }
+.cot-tabela thead .cot-item { background: var(--ink); }
+.cot-tabela tfoot td { background: #fafafa; }
+.cot-tabela .cot-total td { font-weight: 700; }
+.cot-tabela .cot-menor { background: var(--green-tint) !important; color: var(--green-ink); }
+.cot-tabela .cot-obs { white-space: normal; min-width: 140px; }
+.cot-botoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.cot-comentarios { margin-top: 12px; }
+.cot-item-form { display: grid; grid-template-columns: 1fr 80px 90px 32px; gap: 8px; align-items: end; }
+.cot-item-tirar { font-size: 22px; padding: 0 0 10px; }
+.cot-forn-area { display: grid; gap: 12px; margin-top: 10px; }
+@media (min-width: 1100px) { .cot-forn-area.com-pdf { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+.cot-precos { display: grid; gap: 6px; margin: 10px 0; }
+.cot-preco-linha { display: grid; grid-template-columns: 1fr 120px 110px; gap: 8px; align-items: center; }
+.cot-preco-total { text-align: right; }
+.cot-campos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 640px) {
+  .cot-campos { grid-template-columns: 1fr; }
+  .cot-preco-linha { grid-template-columns: 1fr 100px; }
+  .cot-preco-total { grid-column: 2; }
+  .cot-item-form { grid-template-columns: 1fr 64px 72px 28px; }
+}
+.cot-soma { margin: 10px 0 0; }
+.cot-pdf iframe { width: 100%; height: 70vh; border: 1px solid var(--line-soft); border-radius: 8px; }
+.cot-pdf-topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.btn-sm { padding: 6px 10px; font-size: 13px; min-height: 0; }
+.cot-lojas { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin: 10px 0; }
+.cot-loja { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 6px; background: #fff; }
+.cot-loja.escolhido { border-color: var(--green-ink); box-shadow: inset 0 0 0 1px var(--green-ink); }
+.cot-loja-topo { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.cot-loja-total { font-size: 20px; font-weight: 700; }
+.cot-loja-acoes { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+@media (max-width: 640px) { .cot-tabela .cot-item { min-width: 120px; } .cot-tabela { font-size: 13px; } }

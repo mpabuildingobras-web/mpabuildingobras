@@ -47,3 +47,13 @@ export async function encolherFoto(arquivo) {
   if (!jpeg) throw new Error('Não deu para preparar a foto. Tente de novo.')
   return jpeg
 }
+
+// PDF (ou foto) da proposta de uma loja, nas Compras: até 25 MB.
+export function problemaDoPdf(arquivo) {
+  if (!arquivo) return 'Escolha o PDF da proposta.'
+  const ok = arquivo.type === 'application/pdf' || (arquivo.type ?? '').startsWith('image/') || /\.pdf$/i.test(arquivo.name ?? '')
+  if (!ok) return 'Use o PDF da proposta (ou uma foto dela).'
+  if (arquivo.size > 25 * 1024 * 1024) return 'Arquivo grande demais (mais de 25 MB).'
+  return null
+}
+export const extensaoDe = (arquivo) => (arquivo.type === 'application/pdf' || /\.pdf$/i.test(arquivo.name ?? '') ? 'pdf' : arquivo.type === 'image/png' ? 'png' : arquivo.type === 'image/webp' ? 'webp' : 'jpg')

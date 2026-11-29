@@ -264,6 +264,30 @@ export const cotacoes = [
     comentarios: [['Cláudia Cliente', '31/10', 'Pode ser o J, que entrega antes.'], ['Bruno Exemplo', '31/10', 'URGENTE: comprar até 04/11 para o eletricista ligar os circuitos na semana que vem.']] },
 ]
 
+// Desde 28/11/2026 cada fornecedor é um objeto (com preços por item); as cotações de exemplo
+// antigas ficam sem itens (só o total). A q1 ganha a lista de itens do quadro de concorrência.
+for (const q of cotacoes) {
+  q.itens = q.itens ?? []
+  q.propostas = q.propostas.map((p, k) => (Array.isArray(p)
+    ? { id: `${q.id}-p${k + 1}`, fornecedor: p[0], valor: p[1], prazo: p[2] || null, condicoes: p[3] || null, frete: 0, observacao: null, arquivo: null, precos: {} }
+    : p))
+}
+{
+  const q1 = cotacoes.find((q) => q.id === 'q1')
+  q1.itens = [
+    { id: 'q1-i1', descricao: 'Porcelanato 60×60 acetinado', unidade: 'm²', quantidade: 70 },
+    { id: 'q1-i2', descricao: 'Argamassa AC-III 20 kg', unidade: 'sc', quantidade: 30 },
+    { id: 'q1-i3', descricao: 'Rejunte cinza 1 kg', unidade: 'un', quantidade: 12 },
+  ]
+  const precos = [[78.5, 38, 15.9], [72, 41.5, 14.5], [86, 36, 16]]
+  const fretes = [0, 120, 0]
+  q1.propostas.forEach((p, k) => {
+    p.precos = Object.fromEntries(q1.itens.map((it, n) => [it.id, precos[k][n]]))
+    p.frete = fretes[k]
+    p.valor = Math.round((q1.itens.reduce((s, it, n) => s + it.quantidade * precos[k][n], 0) + fretes[k]) * 100) / 100
+  })
+}
+
 export const custos = [
   { id: 'k1', obra_id: OBRA_AP302, data: '2026-10-10', descricao: 'Mão de obra — quinzena 1', categoria: 'Mão de obra', valor: 6200, pago: true },
   { id: 'k2', obra_id: OBRA_AP302, data: '2026-10-24', descricao: 'Mão de obra — quinzena 2', categoria: 'Mão de obra', valor: 5800, pago: true, contratado_id: 'f4' },

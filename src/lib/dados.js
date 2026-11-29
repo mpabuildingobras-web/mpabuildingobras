@@ -21,10 +21,10 @@ import { STATUS_DIARIO, pessoaNoDiario, pessoasDoDia, podeEditarDiario, problema
 import { horaBR } from './formato.js'
 import { conferirDiario, conferirServico, impedimentoParaExcluir, lerNumero, proximoNumeroItem } from './lancamentos.js'
 import * as mock from './mockData.js'
-import { caminhoDaFoto, encolherFoto, problemaDaFoto, VALIDADE_DO_LINK } from './fotos.js'
+import { caminhoDaFoto, encolherFoto, extensaoDe, problemaDaFoto, problemaDoPdf, VALIDADE_DO_LINK } from './fotos.js'
 import { conferirCusto } from './lancamentos.js'
 import { conferirObra } from './obras.js'
-import { conferirCotacao } from './compras.js'
+import { conferirCotacao, conferirFornecedor, conferirItens } from './compras.js'
 import { conferirTarefa } from './tarefas.js'
 import { SENHA_MINIMA, conferirUsuario } from './usuarios.js'
 import { supabase } from './supabase.js'
@@ -819,16 +819,23 @@ export const excluirTarefa = escolher(mockApi.excluirTarefa, async (id) => {
   return data.length ? resposta(true) : recusa('Tarefa não encontrada.')
 })
 
-// ---------- Compras: cotações (banco desde 28/11/2026) ----------
-// O sócio monta o quadro de concorrência; o cliente só vê depois de enviado (status diferente de
-// "Em cotação", na RLS) e aprova num comentário. Comentário ninguém edita nem apaga pelo app.
-// A tela recebe o mesmo formato de antes: propostas [fornecedor, valor, prazo, condições] e
-// comentários [autor, dd/mm, texto].
-const COLUNAS_COTACAO = 'id, obra_id, titulo, status, escolhida, created_at, cotacoes_propostas(id, fornecedor, valor, prazo, condicoes, ordem), cotacoes_comentarios(id, autor, texto, created_at)'
+// ---------- Compras: o quadro de concorrência (banco desde 28/11/2026) ----------
+// O sócio monta a cotação com a lista de itens e cadastra cada fornecedor: o PDF da proposta da
+// loja (pasta privada "propostas") e, digitados olhando o PDF, o valor unitário de cada item,
+// frete, prazo e pagamento. O cliente só vê depois de enviada (status diferente de "Em cotação",
+// na RLS) e escolhe UMA loja pela função escolher_fornecedor. Regras do quadro: lib/compras.js.
+const COLUNAS_COTACAO = 'id, obra_id, titulo, status, escolhida, escolhida_em, created_at, '
+  + 'cotacoes_itens(id, descricao, unidade, quantidade, ordem), '
+  + 'cotacoes_propostas(id, fornecedor, valor, prazo, condicoes, frete, observacao, arquivo, ordem, cotacoes_precos(item_id, valor_unitario)), '
+  + 'cotacoes_comentarios(id, autor, texto, created_at)'
 const ddmmDe = (quando) => new Date(quando).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' })
-const lerCotacao = ({ cotacoes_propostas: p = [], cotacoes_comentarios: c = [], ...q }) => ({
+const lerCotacao = ({ cotacoes_itens: it = [], cotacoes_propostas: p = [], cotacoes_comentarios: c = [], ...q }) => ({
   ...q,
-  propostas: [...p].sort((a, b) => a.ordem - b.ordem).map((x) => [x.fornecedor, Number(x.valor), x.prazo ?? '', x.condicoes ?? '']),
+  itens: [...it].sort((a, b) => a.ordem - b.ordem).map((i) => ({ ...i, quantidade: Number(i.quantidade) })),
+  propostas: [...p].sort((a, b) => a.ordem - b.ordem).map(({ cotacoes_precos: pr = [], ...x }) => ({
+    ...x, valor: Number(x.valor), frete: Number(x.frete ?? 0),
+    precos: Object.fromEntries(pr.map((y) => [y.item_id, Number(y.valor_unitario)])),
+  })),
   comentarios: [...c].sort((a, b) => a.created_at.localeCompare(b.created_at)).map((x) => [x.autor, ddmmDe(x.created_at), x.texto]),
 })
 
@@ -838,21 +845,105 @@ export const listarCotacoes = escolher(mockApi.listarCotacoes, async () => {
   return error ? falha(error) : resposta(data.map(lerCotacao))
 })
 
-// Cria a cotação com as propostas (ela nasce "Em cotação": o cliente ainda não vê).
-export const criarCotacao = escolher(mockApi.criarCotacao, async ({ titulo, propostas = [] }) => {
+// Cria a cotação com a lista de itens (ela nasce "Em cotação": o cliente ainda não vê).
+export const criarCotacao = escolher(mockApi.criarCotacao, async ({ titulo, itens = [] }) => {
   if (!ehSocio()) return recusa('Só sócio monta cotação.')
   if (!obraAtual) return recusa('Escolha uma obra antes.')
-  const r = conferirCotacao({ titulo, propostas })
+  const r = conferirCotacao({ titulo, itens })
   if (r.erro) return recusa(r.erro)
-  const { data, error } = await supabase.from('cotacoes').insert({ obra_id: obraAtual, titulo: titulo.trim() }).select('id').single()
+  const id = crypto.randomUUID()
+  const { error } = await supabase.from('cotacoes').insert({ id, obra_id: obraAtual, titulo: titulo.trim() })
   if (error) return falha(error)
-  const { error: erroP } = await supabase.from('cotacoes_propostas')
-    .insert(r.propostas.map((p, i) => ({ ...p, cotacao_id: data.id, obra_id: obraAtual, ordem: i })))
-  if (erroP) {
-    await supabase.from('cotacoes').delete().eq('id', data.id)
-    return falha(erroP)
+  const { error: erroI } = await supabase.from('cotacoes_itens').insert(r.itens.map((i) => ({ ...i, cotacao_id: id, obra_id: obraAtual })))
+  if (erroI) {
+    await supabase.from('cotacoes').delete().eq('id', id)
+    return falha(erroI)
   }
-  return resposta(data)
+  return resposta({ id })
+})
+
+// Troca a lista de itens (só enquanto "Em cotação"): muda os que ficaram, cria os novos e apaga os
+// que saíram (com os preços deles).
+export const salvarItensCotacao = escolher(mockApi.salvarItensCotacao, async (cotacao, itens) => {
+  if (!ehSocio()) return recusa('Só sócio muda a cotação.')
+  if (cotacao.status !== 'Em cotação') return recusa('Os itens só mudam antes de enviar ao cliente.')
+  const r = conferirItens(itens)
+  if (r.erro) return recusa(r.erro)
+  const ficam = r.itens.filter((i) => i.id)
+  const saem = cotacao.itens.filter((i) => !ficam.some((f) => f.id === i.id)).map((i) => i.id)
+  if (saem.length) {
+    const { error } = await supabase.from('cotacoes_itens').delete().in('id', saem).eq('cotacao_id', cotacao.id)
+    if (error) return falha(error)
+  }
+  for (const i of ficam) {
+    const { error } = await supabase.from('cotacoes_itens').update({ descricao: i.descricao, unidade: i.unidade, quantidade: i.quantidade, ordem: i.ordem }).eq('id', i.id).eq('cotacao_id', cotacao.id)
+    if (error) return falha(error)
+  }
+  const novos = r.itens.filter((i) => !i.id)
+  if (novos.length) {
+    const { error } = await supabase.from('cotacoes_itens').insert(novos.map((i) => ({ ...i, cotacao_id: cotacao.id, obra_id: obraAtual })))
+    if (error) return falha(error)
+  }
+  return resposta(true)
+})
+
+// Um fornecedor da cotação: dados, preços por item e (se veio) o PDF da proposta.
+export const salvarFornecedor = escolher(mockApi.salvarFornecedor, async (cotacao, dados, arquivo = null) => {
+  if (!ehSocio()) return recusa('Só sócio cadastra fornecedor.')
+  if (cotacao.status === 'Comprado') return recusa('Esta cotação já foi comprada.')
+  const r = conferirFornecedor(dados, cotacao.itens)
+  if (r.erro) return recusa(r.erro)
+  const id = dados.id ?? crypto.randomUUID()
+  const anterior = cotacao.propostas.find((p) => p.id === dados.id)
+  let caminho = anterior?.arquivo ?? null
+  if (arquivo) {
+    const problema = problemaDoPdf(arquivo)
+    if (problema) return recusa(problema)
+    caminho = `${obraAtual}/${cotacao.id}/${id}-${Date.now()}.${extensaoDe(arquivo)}`
+    const { error: erroArq } = await supabase.storage.from('propostas').upload(caminho, arquivo, { contentType: arquivo.type || 'application/pdf', upsert: false })
+    if (erroArq) return recusa(`O PDF não subiu: ${erroArq.message}. Nada foi salvo.`)
+  }
+  const linha = { fornecedor: r.fornecedor, valor: r.valor, prazo: r.prazo, condicoes: r.condicoes, frete: r.frete, observacao: r.observacao, arquivo: caminho }
+  const { error } = anterior
+    ? await supabase.from('cotacoes_propostas').update(linha).eq('id', id).eq('cotacao_id', cotacao.id)
+    : await supabase.from('cotacoes_propostas').insert({ ...linha, id, cotacao_id: cotacao.id, obra_id: obraAtual, ordem: cotacao.propostas.length })
+  if (error) {
+    if (arquivo) await supabase.storage.from('propostas').remove([caminho])
+    return falha(error)
+  }
+  const { error: erroDel } = await supabase.from('cotacoes_precos').delete().eq('proposta_id', id)
+  if (erroDel) return falha(erroDel)
+  if (r.precos.length) {
+    const { error: erroP } = await supabase.from('cotacoes_precos')
+      .insert(r.precos.map((p) => ({ ...p, proposta_id: id, cotacao_id: cotacao.id, obra_id: obraAtual })))
+    if (erroP) return recusa(`A loja foi salva, mas os preços não (${traduzirErro(erroP)}). Abra e salve de novo.`)
+  }
+  if (arquivo && anterior?.arquivo) await supabase.storage.from('propostas').remove([anterior.arquivo])
+  return resposta({ id })
+})
+
+export const excluirFornecedor = escolher(mockApi.excluirFornecedor, async (cotacao, proposta) => {
+  if (!ehSocio()) return recusa('Só sócio apaga fornecedor.')
+  if (cotacao.status !== 'Em cotação') return recusa('Fornecedor só sai antes de enviar ao cliente.')
+  const { data, error } = await supabase.from('cotacoes_propostas').delete().eq('id', proposta.id).eq('cotacao_id', cotacao.id).select('id')
+  if (error) return falha(error)
+  if (!data.length) return recusa('Fornecedor não encontrado.')
+  if (proposta.arquivo) await supabase.storage.from('propostas').remove([proposta.arquivo])
+  return resposta(true)
+})
+
+// Link de 5 minutos para abrir o PDF da proposta.
+export const abrirPropostaPdf = escolher(mockApi.abrirPropostaPdf, async (caminho) => {
+  if (!caminho) return recusa('Esta loja não tem PDF anexado.')
+  const { data, error } = await supabase.storage.from('propostas').createSignedUrl(caminho, 300)
+  return error ? recusa(`Não deu para abrir o PDF: ${error.message}`) : resposta(data.signedUrl)
+})
+
+// O cliente (ou o sócio, por ele) escolhe UMA loja para a cotação toda.
+export const escolherFornecedor = escolher(mockApi.escolherFornecedor, async (cotacaoId, propostaId, comentario = '') => {
+  if (!ehSocio() && !ehCliente()) return recusa('Sem permissão para escolher o fornecedor.')
+  const { error } = await supabase.rpc('escolher_fornecedor', { p_cotacao: cotacaoId, p_proposta: propostaId, p_comentario: comentario ?? '' })
+  return error ? falha(error) : resposta(true)
 })
 
 // Enviar ao cliente, marcar o escolhido (com o fornecedor) e marcar comprado.
@@ -867,9 +958,13 @@ export const mudarStatusCotacao = escolher(mockApi.mudarStatusCotacao, async (id
 
 export const excluirCotacao = escolher(mockApi.excluirCotacao, async (id) => {
   if (!ehSocio()) return recusa('Só sócio apaga cotação.')
+  const { data: arquivos } = await supabase.from('cotacoes_propostas').select('arquivo').eq('cotacao_id', id)
   const { data, error } = await supabase.from('cotacoes').delete().eq('id', id).eq('obra_id', obraAtual).select('id')
   if (error) return falha(error)
-  return data.length ? resposta(true) : recusa('Só se apaga cotação que ainda não foi enviada ao cliente.')
+  if (!data.length) return recusa('Só se apaga cotação que ainda não foi enviada ao cliente.')
+  const caminhos = (arquivos ?? []).map((x) => x.arquivo).filter(Boolean)
+  if (caminhos.length) await supabase.storage.from('propostas').remove(caminhos)
+  return resposta(true)
 })
 
 export const comentarCotacao = escolher(mockApi.comentarCotacao, async (id, autor, texto) => {

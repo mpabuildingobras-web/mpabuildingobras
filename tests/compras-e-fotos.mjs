@@ -1,7 +1,8 @@
 // Compras (quadro de concorrência) e fotos. Errar aqui é gravar proposta com valor trocado,
 // mandar foto gigante (conta alta) ou guardar a foto fora da pasta da obra (as regras do banco
 // conferem o começo do caminho).
-import { PROXIMO_PASSO, STATUS_COTACAO, conferirCotacao } from '../src/lib/compras.js'
+import { PROXIMO_PASSO, STATUS_COTACAO, conferirCotacao, conferirFornecedor, conferirItens, montarQuadro } from '../src/lib/compras.js'
+import { htmlDoQuadro } from '../src/lib/quadroPdf.js'
 import { LADO_MAIOR, caminhoDaFoto, medidaEncolhida, problemaDaFoto } from '../src/lib/fotos.js'
 
 let ok = 0
@@ -17,19 +18,32 @@ function conferir(descricao, real, esperado) {
 }
 const vazia = { fornecedor: '', valor: '', prazo: '', condicoes: '' }
 
-// ---- cotação ----
-conferir('sem título', conferirCotacao({ titulo: ' ', propostas: [] }).erro?.startsWith('Diga'), true)
-conferir('sem proposta', conferirCotacao({ titulo: 'Porcelanato', propostas: [vazia, vazia] }).erro, 'Coloque pelo menos uma proposta.')
-conferir('linhas vazias são ignoradas e o valor brasileiro é lido',
-  conferirCotacao({ titulo: 'Porcelanato', propostas: [{ fornecedor: ' Loja A ', valor: '5.880,50', prazo: '15 dias', condicoes: '' }, vazia] }),
-  { propostas: [{ fornecedor: 'Loja A', valor: 5880.5, prazo: '15 dias', condicoes: null }] })
-conferir('valor só com milhar', conferirCotacao({ titulo: 'Louças', propostas: [{ fornecedor: 'B', valor: '6.300' }] }).propostas[0].valor, 6300)
-conferir('proposta sem fornecedor', conferirCotacao({ titulo: 'Louças', propostas: [{ fornecedor: '', valor: '10' }] }).erro, 'Proposta 1: falta o fornecedor.')
-conferir('valor que não é número', conferirCotacao({ titulo: 'Louças', propostas: [{ fornecedor: 'A', valor: 'dez' }] }).erro, 'Proposta 1: valor inválido.')
-conferir('valor negativo', conferirCotacao({ titulo: 'Louças', propostas: [{ fornecedor: 'A', valor: '-5' }] }).erro, 'Proposta 1: valor inválido.')
-conferir('fornecedor repetido', conferirCotacao({ titulo: 'Louças', propostas: [{ fornecedor: 'A', valor: '1' }, { fornecedor: 'a', valor: '2' }] }).erro, 'Há dois fornecedores com o mesmo nome.')
+// ---- cotação: itens, fornecedores e o quadro ----
+conferir('sem título', conferirCotacao({ titulo: ' ', itens: [] }).erro?.startsWith('Diga'), true)
+conferir('sem item', conferirCotacao({ titulo: 'Pisos', itens: [{ descricao: '', unidade: '', quantidade: '' }] }).erro?.startsWith('Coloque pelo menos um item'), true)
+conferir('item sem quantidade', conferirItens([{ descricao: 'Porcelanato', quantidade: '' }]).erro, 'Item 1 (Porcelanato): coloque a quantidade.')
+conferir('itens lidos com número brasileiro', conferirItens([{ descricao: ' Porcelanato ', unidade: 'm²', quantidade: '70,5' }, { descricao: '', quantidade: '' }]).itens,
+  [{ descricao: 'Porcelanato', unidade: 'm²', quantidade: 70.5, ordem: 0 }])
+const itensT = [{ id: 'i1', descricao: 'Porcelanato', unidade: 'm²', quantidade: 70 }, { id: 'i2', descricao: 'Argamassa', unidade: 'sc', quantidade: 30 }]
+conferir('loja sem nome', conferirFornecedor({ fornecedor: '', precos: {} }, itensT).erro, 'Digite o nome da loja.')
+conferir('loja sem nenhum preço', conferirFornecedor({ fornecedor: 'A', precos: {} }, itensT).erro, 'Coloque o valor unitário de pelo menos um item.')
+conferir('preço inválido', conferirFornecedor({ fornecedor: 'A', precos: { i1: 'abc' } }, itensT).erro, 'Porcelanato: valor unitário inválido.')
+conferir('total = Σ qtd × unitário + frete', conferirFornecedor({ fornecedor: 'A', frete: '120', precos: { i1: '78,50', i2: '38' } }, itensT).valor, 70 * 78.5 + 30 * 38 + 120)
+conferir('item sem preço fica de fora', conferirFornecedor({ fornecedor: 'A', precos: { i1: '78,50', i2: '' } }, itensT).precos, [{ item_id: 'i1', valor_unitario: 78.5 }])
+const quadroT = montarQuadro({ itens: itensT, propostas: [
+  { id: 'a', fornecedor: 'A', frete: 0, precos: { i1: 78.5, i2: 38 } },
+  { id: 'b', fornecedor: 'B', frete: 120, precos: { i1: 72, i2: 41.5 } },
+  { id: 'c', fornecedor: 'C', frete: 0, precos: { i1: 70 } },
+] })
+conferir('menor preço por item (entre quem cotou)', quadroT.linhas.map((l) => l.celulas.filter((c) => c.menor).map((c) => c.propostaId)), [['c'], ['a']])
+conferir('totais por loja com frete', quadroT.fornecedores.map((f) => f.total), [6635, 6405, 4900])
+conferir('loja que não cotou tudo não vira "menor total"', quadroT.fornecedores.map((f) => [f.faltam, f.menor]), [[0, false], [0, true], [1, false]])
+conferir('cotação antiga sem itens usa o total da loja', montarQuadro({ itens: [], propostas: [{ id: 'x', fornecedor: 'X', valor: 1000, frete: 0 }, { id: 'y', fornecedor: 'Y', valor: 900, frete: 0 }] }).fornecedores.map((f) => [f.total, f.menor]), [[1000, false], [900, true]])
 conferir('passos na ordem', Object.values(PROXIMO_PASSO).map((p) => p.status), STATUS_COTACAO.slice(1))
 conferir('comprado é o fim', PROXIMO_PASSO.Comprado, undefined)
+const html = htmlDoQuadro({ cotacao: { titulo: 'Pisos <banheiro>', escolhida: 'B', itens: itensT, propostas: [{ id: 'a', fornecedor: 'A', frete: 0, precos: { i1: 78.5, i2: 38 } }, { id: 'b', fornecedor: 'B', frete: 120, precos: { i1: 72, i2: 41.5 } }] },
+  obra: { nome: 'Vita Belle', codigo: 'AP52', cliente_nome: 'Cliente Exemplo' }, hoje: '2026-11-28' })
+conferir('PDF do quadro: título protegido, data de Campinas e escolhido', [html.includes('Pisos &lt;banheiro&gt;'), html.includes('Campinas, 28 de novembro de 2026'), html.includes('ESCOLHIDO')], [true, true, true])
 
 // ---- fotos ----
 conferir('foto de celular deitada encolhe', medidaEncolhida(4000, 3000), { largura: LADO_MAIOR, altura: 1200 })

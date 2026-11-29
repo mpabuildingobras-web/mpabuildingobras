@@ -1,120 +1,71 @@
 import { useState } from 'react'
 import { Carregando, Titulo, Vazio, useAviso, useCarregar, useOcupado } from '../components'
-import { comentarCotacao, criarCotacao, excluirCotacao, listarCotacoes, mudarStatusCotacao } from '../lib/dados'
-import { PROXIMO_PASSO } from '../lib/compras'
+import {
+  HOJE, abrirPropostaPdf, comentarCotacao, criarCotacao, escolherFornecedor, excluirCotacao, excluirFornecedor,
+  listarCotacoes, mudarStatusCotacao, salvarFornecedor, salvarItensCotacao,
+} from '../lib/dados'
+import { PROXIMO_PASSO, arred, montarQuadro } from '../lib/compras'
+import { lerNumero } from '../lib/lancamentos'
+import { useObra } from '../lib/ObraContext'
 import { reais } from '../lib/orcamento'
 import { pode } from '../lib/permissoes'
+import { htmlDoQuadro } from '../lib/quadroPdf'
 
 const COR = { 'Em cotação': 'slate', 'Aguardando cliente': 'amber', Escolhido: 'green', Comprado: 'green' }
+const numBR = (v) => (v === null || v === undefined || v === '' ? '' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 }))
 
-// Compras: o quadro de concorrência. O cliente vê os preços e aprova num comentário.
+// Abre o quadro numa página própria e chama a impressão: lá a pessoa escolhe "Salvar como PDF".
+function gerarPdf(q, obra) {
+  const html = htmlDoQuadro({ cotacao: q, obra, hoje: HOJE, logo: `${window.location.origin}/logo-mpa.webp`, imprimir: true })
+  const janela = window.open('', '_blank')
+  if (!janela) return false
+  janela.document.open()
+  janela.document.write(html)
+  janela.document.close()
+  return true
+}
+
+async function abrirPdf(caminho, avisar) {
+  const janela = window.open('', '_blank')
+  const r = await abrirPropostaPdf(caminho)
+  if (r.erro) { janela?.close(); return avisar(r.erro) }
+  if (janela) janela.location.replace(r.data)
+  else window.open(r.data, '_blank')
+}
+
+// Compras: o quadro de concorrência. A sócia monta os itens e os fornecedores (com o PDF de cada
+// proposta), gera o PDF do quadro e envia ao cliente, que escolhe a loja aqui.
 export function Cotacoes({ usuario }) {
   const estado = useCarregar(listarCotacoes)
+  const { obra } = useObra()
   const [aberta, setAberta] = useState(null)
-  const [textos, setTextos] = useState({})
   const [aviso, avisar] = useAviso()
-  const [enviando, rodar] = useOcupado()
   const [criando, setCriando] = useState(false)
-  const [escolhas, setEscolhas] = useState({})
-  // Quem monta e manda cotação (o sócio); o cliente só vê e comenta.
   const socio = pode('compras.editar', usuario)
-
-  const comentar = async (q) => {
-    const { erro } = await comentarCotacao(q.id, usuario.nome, textos[q.id] ?? '')
-    if (erro) return avisar(erro)
-    setTextos({ ...textos, [q.id]: '' })
-    avisar(socio ? 'Comentário registrado.' : 'Sua aprovação foi registrada. A engenharia já pode ver.')
-    estado.recarregar()
-  }
-
-  const avancar = (q) => rodar(async () => {
-    const passo = PROXIMO_PASSO[q.status]
-    const escolhida = passo.status === 'Escolhido' ? (escolhas[q.id] ?? '') : null
-    const { erro } = await mudarStatusCotacao(q.id, passo.status, escolhida)
-    if (erro) return avisar(erro)
-    avisar(passo.status === 'Aguardando cliente' ? 'Enviada. O cliente já vê as propostas.' : passo.status === 'Escolhido' ? 'Fornecedor escolhido registrado.' : 'Cotação marcada como comprada.')
-    estado.recarregar()
-  })
-
-  const apagar = (q) => rodar(async () => {
-    if (!window.confirm(`Apagar a cotação "${q.titulo}"?`)) return
-    const { erro } = await excluirCotacao(q.id)
-    if (erro) return avisar(erro)
-    setAberta(null)
-    avisar('Cotação apagada.')
-    estado.recarregar()
-  })
 
   return (
     <>
-      <Titulo rotulo="Compras" titulo="Cotações e aprovação">
-        {!socio && <p>Compare as propostas e deixe sua aprovação num comentário.</p>}
+      <Titulo rotulo="Compras" titulo={socio ? 'Quadro de concorrência' : 'Cotações para você escolher'}>
+        {!socio && <p>Compare as lojas item a item e toque em "Escolho esta loja". Se quiser, deixe um comentário.</p>}
         {socio && estado.data?.length > 0 && <button className="btn btn-primary" style={{ marginTop: 12 }} onClick={() => setCriando(!criando)}>{criando ? 'Fechar' : '+ Nova cotação'}</button>}
       </Titulo>
       {socio && criando && (
         <div className="section">
-          <FormCotacao onSalva={() => { setCriando(false); avisar('Cotação criada. Confira e envie ao cliente.'); estado.recarregar() }} />
+          <FormCotacao onSalva={(id) => { setCriando(false); setAberta(id); avisar('Cotação criada. Agora coloque os fornecedores.'); estado.recarregar() }} />
         </div>
       )}
       <Carregando estado={estado}>
         {estado.data?.length === 0 ? (
           <Vazio icone="compras" titulo="Nenhuma cotação nesta obra"
-            texto={socio ? 'Monte o quadro com as propostas dos fornecedores e envie para o cliente aprovar.' : 'Quando houver fornecedores para você escolher, eles aparecem aqui.'}
+            texto={socio ? 'Monte a lista de materiais, coloque a proposta de cada loja e envie o quadro para o cliente escolher.' : 'Quando houver lojas para você escolher, elas aparecem aqui.'}
             botao={socio && !criando ? 'Criar a primeira cotação' : null} onBotao={() => setCriando(true)} />
         ) : (
           <div className="section">
-            {estado.data?.map((q) => {
-              const menor = Math.min(...q.propostas.map((p) => p[1]))
-              const open = aberta === q.id
-              const podeComentar = socio || q.status === 'Aguardando cliente' || q.status === 'Escolhido'
-              return (
-                <div key={q.id} className="etapa">
-                  <button onClick={() => setAberta(open ? null : q.id)} aria-expanded={open}>
-                    <span className="etapa-n">{q.propostas.length}</span>
-                    <span className="etapa-nome">{q.titulo}</span>
-                    <span className={`tag ${COR[q.status]}`} style={{ gridRow: 'span 2' }}>{q.status}</span>
-                    <span className="etapa-vals"><span className="label">{q.escolhida ? `Escolhido: ${q.escolhida}` : `${q.propostas.length} propostas`}{q.comentarios.length > 0 && `, ${q.comentarios.length} comentários`}</span></span>
-                  </button>
-                  {open && (
-                    <div style={{ padding: '0 0 14px' }}>
-                      {q.propostas.map(([forn, valor, prazo, cond]) => (
-                        <div key={forn} className="it" style={{ borderTop: '1px solid var(--line-soft)' }}>
-                          <span className="it-nome">{forn} {valor === menor && q.propostas.length > 1 && <span className="tag green">Menor preço</span>}</span>
-                          <b className="num">{reais(valor)}</b>
-                          {(prazo || cond) && <span className="label">{[prazo && `Entrega em ${prazo}`, cond].filter(Boolean).join(', ')}</span>}
-                        </div>
-                      ))}
-                      {q.comentarios.map(([autor, data, texto], i) => (
-                        <p key={i} className="comentario"><b>{autor}</b> <span className="label">{data}</span><br />{texto}</p>
-                      ))}
-                      {socio && PROXIMO_PASSO[q.status] && (
-                        <div className="cotacao-acoes">
-                          {PROXIMO_PASSO[q.status].status === 'Escolhido' && (
-                            <div className="field">
-                              <label className="label" htmlFor={`esc-${q.id}`}>Fornecedor escolhido</label>
-                              <select id={`esc-${q.id}`} value={escolhas[q.id] ?? ''} onChange={(e) => setEscolhas({ ...escolhas, [q.id]: e.target.value })}>
-                                <option value="">Escolha…</option>
-                                {q.propostas.map(([forn]) => <option key={forn}>{forn}</option>)}
-                              </select>
-                            </div>
-                          )}
-                          <button className="btn btn-primary btn-block" disabled={enviando} onClick={() => avancar(q)}>{PROXIMO_PASSO[q.status].rotulo}</button>
-                          {q.status === 'Em cotação' && <button className="btn btn-block btn-danger" disabled={enviando} onClick={() => apagar(q)}>Apagar cotação</button>}
-                        </div>
-                      )}
-                      {podeComentar && (
-                        <div className="field" style={{ marginTop: 12 }}>
-                          <label className="label" htmlFor={`com-${q.id}`}>{socio ? 'Comentário' : 'Sua aprovação ou comentário'}</label>
-                          <textarea id={`com-${q.id}`} value={textos[q.id] ?? ''} placeholder={socio ? '' : 'Ex.: Aprovo o fornecedor B.'}
-                            onChange={(e) => setTextos({ ...textos, [q.id]: e.target.value })} />
-                          <button className="btn btn-primary btn-block" style={{ marginTop: 8 }} disabled={enviando} onClick={() => rodar(() => comentar(q))}>{enviando ? 'Enviando…' : socio ? 'Comentar' : 'Enviar aprovação'}</button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )
-            })}
+            {estado.data?.map((q) => (
+              <CartaoCotacao key={q.id} q={q} socio={socio} usuario={usuario} obra={obra}
+                aberta={aberta === q.id} alternar={() => setAberta(aberta === q.id ? null : q.id)}
+                recarregar={estado.recarregar} avisar={avisar} />
+            ))}
           </div>
         )}
       </Carregando>
@@ -123,40 +74,365 @@ export function Cotacoes({ usuario }) {
   )
 }
 
-const PROPOSTA_VAZIA = { fornecedor: '', valor: '', prazo: '', condicoes: '' }
+function CartaoCotacao({ q, socio, usuario, obra, aberta, alternar, recarregar, avisar }) {
+  const [enviando, rodar] = useOcupado()
+  const [editandoItens, setEditandoItens] = useState(false)
+  const [fornecedor, setFornecedor] = useState(null) // null | 'novo' | proposta
+  const [comentario, setComentario] = useState('')
+  const [escolha, setEscolha] = useState('')
+  const quadro = montarQuadro(q)
+  const emCotacao = q.status === 'Em cotação'
+  const clientePodeEscolher = !socio && (q.status === 'Aguardando cliente' || q.status === 'Escolhido')
+  const podeComentar = socio || q.status === 'Aguardando cliente' || q.status === 'Escolhido'
+  const menor = quadro.fornecedores.find((f) => f.menor)
 
-// O sócio monta o quadro: o que está sendo comprado e as propostas (fornecedor, valor, entrega, pagamento).
+  const avancar = () => rodar(async () => {
+    const passo = PROXIMO_PASSO[q.status]
+    if (passo.status === 'Aguardando cliente' && q.propostas.length === 0) return avisar('Coloque pelo menos um fornecedor antes de enviar.')
+    const escolhida = passo.status === 'Escolhido' ? escolha : null
+    const { erro } = await mudarStatusCotacao(q.id, passo.status, escolhida)
+    if (erro) return avisar(erro)
+    avisar(passo.status === 'Aguardando cliente' ? 'Enviada. O cliente já vê o quadro e pode escolher.' : passo.status === 'Escolhido' ? 'Fornecedor escolhido registrado.' : 'Cotação marcada como comprada.')
+    recarregar()
+  })
+
+  const apagar = () => rodar(async () => {
+    if (!window.confirm(`Apagar a cotação "${q.titulo}"? Saem junto os fornecedores e os PDFs.`)) return
+    const { erro } = await excluirCotacao(q.id)
+    if (erro) return avisar(erro)
+    avisar('Cotação apagada.')
+    recarregar()
+  })
+
+  const tirarFornecedor = (p) => rodar(async () => {
+    if (!window.confirm(`Tirar ${p.fornecedor} da cotação?`)) return
+    const { erro } = await excluirFornecedor(q, p)
+    if (erro) return avisar(erro)
+    avisar('Fornecedor retirado.')
+    recarregar()
+  })
+
+  const escolher = (p) => rodar(async () => {
+    if (!window.confirm(`Escolher ${p.fornecedor} (${reais(quadro.fornecedores.find((f) => f.id === p.id)?.total)}) para esta compra?`)) return
+    const { erro } = await escolherFornecedor(q.id, p.id, comentario, usuario?.nome)
+    if (erro) return avisar(erro)
+    setComentario('')
+    avisar(`Você escolheu ${p.fornecedor}. A engenharia já foi avisada.`)
+    recarregar()
+  })
+
+  const comentar = () => rodar(async () => {
+    const { erro } = await comentarCotacao(q.id, usuario.nome, comentario)
+    if (erro) return avisar(erro)
+    setComentario('')
+    avisar('Comentário registrado.')
+    recarregar()
+  })
+
+  const resumo = q.escolhida ? `Escolhido: ${q.escolhida}`
+    : [q.itens.length ? `${q.itens.length} ${q.itens.length === 1 ? 'item' : 'itens'}` : null, `${q.propostas.length} ${q.propostas.length === 1 ? 'loja' : 'lojas'}`,
+      menor ? `menor ${reais(menor.total)}` : null].filter(Boolean).join(', ')
+
+  return (
+    <div className="etapa">
+      <button onClick={alternar} aria-expanded={aberta}>
+        <span className="etapa-n">{q.propostas.length}</span>
+        <span className="etapa-nome">{q.titulo}</span>
+        <span className={`tag ${COR[q.status]}`} style={{ gridRow: 'span 2' }}>{q.status}</span>
+        <span className="etapa-vals"><span className="label">{resumo}{q.comentarios.length > 0 && `, ${q.comentarios.length} ${q.comentarios.length === 1 ? 'comentário' : 'comentários'}`}</span></span>
+      </button>
+      {aberta && (
+        <div className="cot-corpo">
+          {socio && emCotacao && editandoItens ? (
+            <FormItens inicial={q.itens} onCancelar={() => setEditandoItens(false)}
+              onSalvar={async (itens) => {
+                const { erro } = await salvarItensCotacao(q, itens)
+                if (erro) return erro
+                setEditandoItens(false); avisar('Itens salvos.'); recarregar(); return null
+              }} />
+          ) : (
+            <Quadro q={q} quadro={quadro} socio={socio} emCotacao={emCotacao} enviando={enviando}
+              onEditar={(p) => setFornecedor(p)} onTirar={tirarFornecedor} onPdf={(c) => abrirPdf(c, avisar)}
+              podeEscolher={clientePodeEscolher} onEscolher={escolher} />
+          )}
+
+          {socio && fornecedor && (
+            <FormFornecedor q={q} proposta={fornecedor === 'novo' ? null : fornecedor}
+              onCancelar={() => setFornecedor(null)}
+              onSalvo={() => { setFornecedor(null); avisar('Fornecedor salvo.'); recarregar() }} />
+          )}
+
+          <div className="cot-botoes">
+            {socio && emCotacao && !editandoItens && !fornecedor && <button className="btn btn-primary" onClick={() => setFornecedor('novo')}>+ Fornecedor</button>}
+            {socio && emCotacao && !editandoItens && !fornecedor && <button className="btn" onClick={() => setEditandoItens(true)}>Editar itens</button>}
+            {q.propostas.length > 0 && <button className="btn" onClick={() => { if (!gerarPdf(q, obra)) avisar('O navegador bloqueou a janela do PDF. Permita janelas para este site e tente de novo.') }}>Gerar PDF do quadro</button>}
+          </div>
+
+          {q.comentarios.length > 0 && (
+            <div className="cot-comentarios">
+              {q.comentarios.map(([autor, data, texto], i) => (
+                <p key={i} className="comentario"><b>{autor}</b> <span className="label">{data}</span><br />{texto}</p>
+              ))}
+            </div>
+          )}
+
+          {podeComentar && (
+            <div className="field" style={{ marginTop: 12 }}>
+              <label className="label" htmlFor={`com-${q.id}`}>{clientePodeEscolher ? 'Comentário (vai junto com a sua escolha)' : 'Comentário'}</label>
+              <textarea id={`com-${q.id}`} value={comentario} placeholder={clientePodeEscolher ? 'Ex.: prefiro esta loja pelo prazo de entrega.' : ''}
+                onChange={(e) => setComentario(e.target.value)} />
+              <button className="btn btn-block" style={{ marginTop: 8 }} disabled={enviando || !comentario.trim()} onClick={comentar}>{enviando ? 'Enviando…' : 'Só comentar'}</button>
+            </div>
+          )}
+
+          {socio && PROXIMO_PASSO[q.status] && !fornecedor && !editandoItens && (
+            <div className="cotacao-acoes">
+              {PROXIMO_PASSO[q.status].status === 'Escolhido' && (
+                <div className="field">
+                  <label className="label" htmlFor={`esc-${q.id}`}>Fornecedor escolhido (se o cliente avisou por fora)</label>
+                  <select id={`esc-${q.id}`} value={escolha} onChange={(e) => setEscolha(e.target.value)}>
+                    <option value="">Escolha…</option>
+                    {q.propostas.map((p) => <option key={p.id}>{p.fornecedor}</option>)}
+                  </select>
+                </div>
+              )}
+              <button className="btn btn-primary btn-block" disabled={enviando} onClick={avancar}>{PROXIMO_PASSO[q.status].rotulo}</button>
+              {emCotacao && <button className="btn btn-block btn-danger" disabled={enviando} onClick={apagar}>Apagar cotação</button>}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// A tabela item × loja. No celular ela rola para o lado.
+function Quadro({ q, quadro, socio, emCotacao, enviando, onEditar, onTirar, onPdf, podeEscolher, onEscolher }) {
+  if (q.propostas.length === 0) {
+    return <p className="label" style={{ padding: '8px 0' }}>{socio ? 'Nenhum fornecedor ainda. Toque em "+ Fornecedor" e coloque o PDF da proposta da loja.' : 'Nenhuma loja ainda.'}</p>
+  }
+  const f = quadro.fornecedores
+  const escolhido = (p) => q.escolhida && p.fornecedor === q.escolhida
+  return (
+    <>
+      <div className="cot-tabela-rola" data-sem-puxar>
+      <table className="cot-tabela">
+        <thead>
+          <tr>
+            <th className="cot-item">Item</th>
+            <th>Qtd.</th>
+            {f.map((p) => (
+              <th key={p.id} className={escolhido(p) ? 'escolhido' : ''}>
+                <span className="cot-forn">{p.fornecedor}</span>
+                {escolhido(p) && <span className="tag green">Escolhido</span>}
+                {p.menor && !escolhido(p) && <span className="tag green">Menor total</span>}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        {!quadro.semItens && (
+          <tbody>
+            {quadro.linhas.map((l) => (
+              <tr key={l.item.id}>
+                <td className="cot-item">{l.item.descricao}</td>
+                <td className="num">{numBR(l.item.quantidade)} {l.item.unidade ?? ''}</td>
+                {l.celulas.map((c) => (
+                  <td key={c.propostaId} className={`num${c.menor ? ' cot-menor' : ''}`}>
+                    {c.total === null ? <span className="label">não cotou</span> : <><b>{reais(c.total)}</b><br /><span className="label">{reais(c.unit)} un.</span></>}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        )}
+        <tfoot>
+          {!quadro.semItens && <tr><td colSpan={2}>Frete</td>{f.map((p) => <td key={p.id} className="num">{p.frete ? reais(p.frete) : '—'}</td>)}</tr>}
+          <tr className="cot-total"><td colSpan={2}>Total</td>{f.map((p) => <td key={p.id} className={`num${p.menor ? ' cot-menor' : ''}`}>{reais(p.total)}{p.faltam > 0 && <><br /><span className="label">faltam {p.faltam}</span></>}</td>)}</tr>
+          <tr><td colSpan={2}>Entrega</td>{f.map((p) => <td key={p.id}>{p.prazo ?? '—'}</td>)}</tr>
+          <tr><td colSpan={2}>Pagamento</td>{f.map((p) => <td key={p.id}>{p.condicoes ?? '—'}</td>)}</tr>
+          {f.some((p) => p.observacao) && <tr><td colSpan={2}>Observação</td>{f.map((p) => <td key={p.id} className="cot-obs">{p.observacao ?? '—'}</td>)}</tr>}
+        </tfoot>
+      </table>
+      </div>
+      <div className="cot-lojas">
+        {f.map((p) => (
+          <div key={p.id} className={`cot-loja${escolhido(p) ? ' escolhido' : ''}`}>
+            <div className="cot-loja-topo">
+              <b>{p.fornecedor}</b>
+              {escolhido(p) ? <span className="tag green">{podeEscolher ? 'Sua escolha' : 'Escolhido'}</span> : p.menor && <span className="tag green">Menor total</span>}
+            </div>
+            <span className="num cot-loja-total">{reais(p.total)}</span>
+            <span className="label">{[p.prazo && `Entrega: ${p.prazo}`, p.condicoes && `Pagamento: ${p.condicoes}`, p.faltam ? `${p.faltam} ${p.faltam === 1 ? 'item' : 'itens'} sem preço` : null].filter(Boolean).join(' · ') || ' '}</span>
+            <div className="cot-loja-acoes">
+              {p.arquivo ? <button type="button" className="btn-texto" onClick={() => onPdf(p.arquivo)}>Abrir PDF da proposta</button> : <span className="label">sem PDF</span>}
+              {socio && emCotacao && <>
+                <button type="button" className="btn-texto" onClick={() => onEditar(p)} disabled={enviando}>Editar</button>
+                <button type="button" className="btn-texto" onClick={() => onTirar(p)} disabled={enviando}>Tirar</button>
+              </>}
+            </div>
+            {podeEscolher && !escolhido(p) && <button type="button" className="btn btn-primary btn-block" onClick={() => onEscolher(p)} disabled={enviando}>Escolho esta loja</button>}
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
+
+const ITEM_VAZIO = { descricao: '', unidade: '', quantidade: '' }
+
+function EditorItens({ itens, setItens }) {
+  const muda = (k, campo) => (e) => setItens(itens.map((x, j) => (j === k ? { ...x, [campo]: e.target.value } : x)))
+  return (
+    <>
+      {itens.map((it, k) => (
+        <div key={it.id ?? `n${k}`} className="cot-item-form">
+          <div className="field"><label className="label" htmlFor={`it-d${k}`}>Item {k + 1}</label>
+            <input id={`it-d${k}`} value={it.descricao} onChange={muda(k, 'descricao')} placeholder="Ex.: Porcelanato 60×60 acetinado" /></div>
+          <div className="field"><label className="label" htmlFor={`it-u${k}`}>Unid.</label>
+            <input id={`it-u${k}`} value={it.unidade ?? ''} onChange={muda(k, 'unidade')} placeholder="m²" /></div>
+          <div className="field"><label className="label" htmlFor={`it-q${k}`}>Qtd.</label>
+            <input id={`it-q${k}`} inputMode="decimal" value={it.quantidade} onChange={muda(k, 'quantidade')} placeholder="70" /></div>
+          <button type="button" className="btn-texto cot-item-tirar" aria-label={`Tirar item ${k + 1}`} onClick={() => setItens(itens.filter((_, j) => j !== k))}>×</button>
+        </div>
+      ))}
+      <button type="button" className="btn btn-block" onClick={() => setItens([...itens, { ...ITEM_VAZIO }])}>+ Mais um item</button>
+    </>
+  )
+}
+
+// Nova cotação: o que está sendo comprado e a lista de itens.
 function FormCotacao({ onSalva }) {
   const [titulo, setTitulo] = useState('')
-  const [propostas, setPropostas] = useState([{ ...PROPOSTA_VAZIA }, { ...PROPOSTA_VAZIA }, { ...PROPOSTA_VAZIA }])
+  const [itens, setItens] = useState([{ ...ITEM_VAZIO }, { ...ITEM_VAZIO }, { ...ITEM_VAZIO }])
   const [erro, setErro] = useState('')
   const [salvando, rodar] = useOcupado()
-  const muda = (i, campo) => (e) => setPropostas(propostas.map((p, j) => (j === i ? { ...p, [campo]: e.target.value } : p)))
   const salvar = (e) => {
     e.preventDefault()
     rodar(async () => {
-      const { erro: falha } = await criarCotacao({ titulo, propostas })
-      if (falha) return setErro(falha)
-      onSalva()
+      const r = await criarCotacao({ titulo, itens })
+      if (r.erro) return setErro(r.erro)
+      onSalva(r.data.id)
     })
   }
   return (
     <form className="panel" onSubmit={salvar} noValidate>
       <div className="field"><label className="label" htmlFor="q-t">O que está sendo cotado</label>
-        <input id="q-t" value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: Porcelanato piso, 70 m²" /></div>
-      {propostas.map((p, i) => (
-        <fieldset key={i} className="proposta-form">
-          <legend className="label">Proposta {i + 1}</legend>
-          <div className="field"><label className="label" htmlFor={`q-f${i}`}>Fornecedor</label><input id={`q-f${i}`} value={p.fornecedor} onChange={muda(i, 'fornecedor')} /></div>
-          <div className="field"><label className="label" htmlFor={`q-v${i}`}>Valor (R$)</label><input id={`q-v${i}`} inputMode="decimal" value={p.valor} onChange={muda(i, 'valor')} placeholder="Ex.: 5.880,00" /></div>
-          <div className="field"><label className="label" htmlFor={`q-p${i}`}>Entrega</label><input id={`q-p${i}`} value={p.prazo} onChange={muda(i, 'prazo')} placeholder="Ex.: 15 dias" /></div>
-          <div className="field"><label className="label" htmlFor={`q-c${i}`}>Pagamento</label><input id={`q-c${i}`} value={p.condicoes} onChange={muda(i, 'condicoes')} placeholder="Ex.: 30/60 dias" /></div>
-        </fieldset>
-      ))}
-      <button type="button" className="btn btn-block" onClick={() => setPropostas([...propostas, { ...PROPOSTA_VAZIA }])}>+ Mais uma proposta</button>
+        <input id="q-t" value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: Revestimentos dos banheiros" /></div>
+      <span className="label">Itens (a mesma lista vai para todas as lojas)</span>
+      <EditorItens itens={itens} setItens={setItens} />
       {erro && <p className="acesso-erro">{erro}</p>}
-      <button type="submit" className="btn btn-primary btn-block" style={{ marginTop: 10 }} disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar cotação'}</button>
-      <span className="form-nota">Ela fica só com os sócios até você tocar em "Enviar ao cliente".</span>
+      <button type="submit" className="btn btn-primary btn-block" style={{ marginTop: 10 }} disabled={salvando}>{salvando ? 'Salvando…' : 'Criar cotação'}</button>
+      <span className="form-nota">Depois você coloca cada loja com o PDF da proposta. O cliente só vê depois de "Enviar ao cliente".</span>
     </form>
+  )
+}
+
+function FormItens({ inicial, onSalvar, onCancelar }) {
+  const [itens, setItens] = useState(inicial.map((i) => ({ ...i, quantidade: numBR(i.quantidade) })))
+  const [erro, setErro] = useState('')
+  const [salvando, rodar] = useOcupado()
+  return (
+    <div className="panel">
+      <span className="label">Itens da cotação</span>
+      <EditorItens itens={itens} setItens={setItens} />
+      <span className="form-nota">Item que sai leva junto os preços dele em todas as lojas.</span>
+      {erro && <p className="acesso-erro">{erro}</p>}
+      <div className="cot-botoes">
+        <button className="btn" onClick={onCancelar} disabled={salvando}>Cancelar</button>
+        <button className="btn btn-primary" disabled={salvando} onClick={() => rodar(async () => { const e = await onSalvar(itens); if (e) setErro(e) })}>{salvando ? 'Salvando…' : 'Salvar itens'}</button>
+      </div>
+    </div>
+  )
+}
+
+// Uma loja: o PDF da proposta (aberto ao lado, no computador) e os valores digitados olhando o PDF.
+function FormFornecedor({ q, proposta, onSalvo, onCancelar }) {
+  const [d, setD] = useState(() => ({
+    id: proposta?.id, fornecedor: proposta?.fornecedor ?? '', prazo: proposta?.prazo ?? '', condicoes: proposta?.condicoes ?? '',
+    frete: proposta?.frete ? numBR(proposta.frete) : '', observacao: proposta?.observacao ?? '',
+    precos: Object.fromEntries(q.itens.map((i) => [i.id, proposta?.precos?.[i.id] !== undefined ? numBR(proposta.precos[i.id]) : ''])),
+  }))
+  const [arquivo, setArquivo] = useState(null)
+  const [verPdf, setVerPdf] = useState(null)
+  const [erro, setErro] = useState('')
+  const [salvando, rodar] = useOcupado()
+
+  // PDF escolhido agora: mostra direto do aparelho. Já salvo: pede o link quando a pessoa quiser ver.
+  const escolherArquivo = (e) => {
+    const f = e.target.files?.[0] ?? null
+    if (verPdf?.startsWith('blob:')) URL.revokeObjectURL(verPdf)
+    setArquivo(f)
+    setVerPdf(f ? URL.createObjectURL(f) : null)
+  }
+
+  const verSalvo = async () => {
+    const r = await abrirPropostaPdf(proposta?.arquivo)
+    if (r.erro) return setErro(r.erro)
+    setVerPdf(r.data)
+  }
+
+  const muda = (c) => (e) => setD({ ...d, [c]: e.target.value })
+  const mudaPreco = (id) => (e) => setD({ ...d, precos: { ...d.precos, [id]: e.target.value } })
+  const totalItem = (i) => { const v = lerNumero(d.precos[i.id]); return v === null ? null : arred(v * i.quantidade) }
+  const subtotal = arred(q.itens.reduce((s, i) => s + (totalItem(i) ?? 0), 0))
+  const total = arred(subtotal + (lerNumero(d.frete) ?? 0))
+
+  const salvar = (e) => {
+    e.preventDefault()
+    setErro('')
+    rodar(async () => {
+      const r = await salvarFornecedor(q, d, arquivo)
+      if (r.erro) return setErro(r.erro)
+      onSalvo()
+    })
+  }
+
+  return (
+    <div className={`cot-forn-area${verPdf ? ' com-pdf' : ''}`}>
+      <form className="panel" onSubmit={salvar} noValidate>
+        <strong>{proposta ? `Editar ${proposta.fornecedor}` : 'Novo fornecedor'}</strong>
+        <div className="field"><label className="label" htmlFor="f-nome">Loja</label>
+          <input id="f-nome" value={d.fornecedor} onChange={muda('fornecedor')} placeholder="Ex.: Casa do Construtor" /></div>
+        <div className="field">
+          <label className="label" htmlFor="f-pdf">PDF da proposta da loja</label>
+          <input id="f-pdf" type="file" accept="application/pdf,image/*" onChange={escolherArquivo} />
+          {!arquivo && proposta?.arquivo && <button type="button" className="btn-texto" onClick={verSalvo}>Ver o PDF já anexado</button>}
+        </div>
+        {q.itens.length > 0 && (
+          <div className="cot-precos">
+            <span className="label">Valor unitário de cada item (deixe vazio se a loja não cotou)</span>
+            {q.itens.map((i) => (
+              <div key={i.id} className="cot-preco-linha">
+                <label htmlFor={`p-${i.id}`}>{i.descricao}<span className="label"> {numBR(i.quantidade)} {i.unidade ?? ''}</span></label>
+                <input id={`p-${i.id}`} inputMode="decimal" value={d.precos[i.id]} onChange={mudaPreco(i.id)} placeholder="R$ un." />
+                <span className="num cot-preco-total">{totalItem(i) === null ? '—' : reais(totalItem(i))}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="cot-campos">
+          <div className="field"><label className="label" htmlFor="f-frete">Frete (R$)</label>
+            <input id="f-frete" inputMode="decimal" value={d.frete} onChange={muda('frete')} placeholder="0,00" /></div>
+          <div className="field"><label className="label" htmlFor="f-prazo">Prazo de entrega</label>
+            <input id="f-prazo" value={d.prazo} onChange={muda('prazo')} placeholder="Ex.: 15 dias" /></div>
+          <div className="field"><label className="label" htmlFor="f-pag">Pagamento</label>
+            <input id="f-pag" value={d.condicoes} onChange={muda('condicoes')} placeholder="Ex.: 30/60 dias" /></div>
+        </div>
+        <div className="field"><label className="label" htmlFor="f-obs">Observação (aparece no quadro)</label>
+          <input id="f-obs" value={d.observacao} onChange={muda('observacao')} placeholder="Ex.: preço válido por 7 dias" /></div>
+        <p className="cot-soma">Total desta loja: <b className="num">{reais(total)}</b></p>
+        {erro && <p className="acesso-erro">{erro}</p>}
+        <div className="cot-botoes">
+          <button type="button" className="btn" onClick={onCancelar} disabled={salvando}>Cancelar</button>
+          <button type="submit" className="btn btn-primary" disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar fornecedor'}</button>
+        </div>
+      </form>
+      {verPdf && (
+        <div className="panel cot-pdf">
+          <div className="cot-pdf-topo"><span className="label">Proposta da loja</span><a className="btn-texto" href={verPdf} target="_blank" rel="noreferrer">Abrir em outra aba</a></div>
+          <iframe title="PDF da proposta" src={verPdf} />
+        </div>
+      )}
+    </div>
   )
 }

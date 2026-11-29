@@ -7,10 +7,10 @@
 // PERFIL: o recorte por perfil imita o que a RLS vai fazer no banco (auxiliar não recebe
 // valor nenhum; cliente só recebe o aprovado e nunca custo).
 import { conferirLogin } from './acesso.js'
-import { conferirCotacao } from './compras.js'
+import { conferirCotacao, conferirFornecedor, conferirItens } from './compras.js'
 import { emailDoCpf } from './cpf.js'
 import { problemaNasDatas, servicosDaCadeia } from './cronograma.js'
-import { problemaDaFoto } from './fotos.js'
+import { problemaDaFoto, problemaDoPdf } from './fotos.js'
 import { STATUS_DIARIO, pessoaNoDiario, pessoasDoDia, podeEditarDiario, problemaParaEnviar } from './diario.js'
 import { conferirCusto, conferirDiario, conferirServico, impedimentoParaExcluir, lerNumero, proximoNumeroItem } from './lancamentos.js'
 import * as mock from './mockData.js'
@@ -570,17 +570,74 @@ export function listarCotacoes() {
   return resposta(daObra(mock.cotacoes).filter((q) => !ehCliente() || q.status !== 'Em cotação'))
 }
 
-export function criarCotacao({ titulo, propostas = [] }) {
+export function criarCotacao({ titulo, itens = [] }) {
   if (!ehSocio()) return recusa('Só sócio monta cotação.')
   if (!obraAtual) return recusa('Escolha uma obra antes.')
-  const r = conferirCotacao({ titulo, propostas })
+  const r = conferirCotacao({ titulo, itens })
   if (r.erro) return recusa(r.erro)
   const nova = {
     id: novoId('q'), obra_id: obraAtual, titulo: titulo.trim(), status: 'Em cotação', escolhida: null,
-    propostas: r.propostas.map((p) => [p.fornecedor, p.valor, p.prazo ?? '', p.condicoes ?? '']), comentarios: [],
+    itens: r.itens.map((i) => ({ ...i, id: novoId('qi') })), propostas: [], comentarios: [],
   }
   mock.cotacoes.unshift(nova)
   return resposta(nova)
+}
+
+const cotacaoDaObra = (id) => daObra(mock.cotacoes).find((x) => x.id === id)
+
+export function salvarItensCotacao(cotacao, itens) {
+  if (!ehSocio()) return recusa('Só sócio muda a cotação.')
+  const q = cotacaoDaObra(cotacao.id)
+  if (!q || q.status !== 'Em cotação') return recusa('Os itens só mudam antes de enviar ao cliente.')
+  const r = conferirItens(itens)
+  if (r.erro) return recusa(r.erro)
+  q.itens = r.itens.map((i) => ({ ...i, id: i.id ?? novoId('qi') }))
+  for (const p of q.propostas) p.precos = Object.fromEntries(Object.entries(p.precos).filter(([k]) => q.itens.some((i) => i.id === k)))
+  return resposta(true)
+}
+
+export function salvarFornecedor(cotacao, dados, arquivo = null) {
+  if (!ehSocio()) return recusa('Só sócio cadastra fornecedor.')
+  const q = cotacaoDaObra(cotacao.id)
+  if (!q) return recusa('Cotação não encontrada nesta obra.')
+  if (q.status === 'Comprado') return recusa('Esta cotação já foi comprada.')
+  const r = conferirFornecedor(dados, q.itens)
+  if (r.erro) return recusa(r.erro)
+  if (arquivo) { const problema = problemaDoPdf(arquivo); if (problema) return recusa(problema) }
+  const existente = q.propostas.find((p) => p.id === dados.id)
+  const campos = {
+    fornecedor: r.fornecedor, valor: r.valor, prazo: r.prazo, condicoes: r.condicoes, frete: r.frete, observacao: r.observacao,
+    precos: Object.fromEntries(r.precos.map((p) => [p.item_id, p.valor_unitario])),
+    arquivo: arquivo ? URL.createObjectURL(arquivo) : existente?.arquivo ?? null,
+  }
+  if (existente) Object.assign(existente, campos)
+  else q.propostas.push({ id: novoId('qp'), ...campos })
+  return resposta(true)
+}
+
+export function excluirFornecedor(cotacao, proposta) {
+  if (!ehSocio()) return recusa('Só sócio apaga fornecedor.')
+  const q = cotacaoDaObra(cotacao.id)
+  if (!q || q.status !== 'Em cotação') return recusa('Fornecedor só sai antes de enviar ao cliente.')
+  q.propostas = q.propostas.filter((p) => p.id !== proposta.id)
+  return resposta(true)
+}
+
+export function abrirPropostaPdf(caminho) {
+  return caminho ? resposta(caminho) : recusa('Esta loja não tem PDF anexado.')
+}
+
+export function escolherFornecedor(cotacaoId, propostaId, comentario = '', autor = 'Sem nome') {
+  if (!ehSocio() && !ehCliente()) return recusa('Sem permissão para escolher o fornecedor.')
+  const q = cotacaoDaObra(cotacaoId)
+  if (!q) return recusa('Cotação não encontrada.')
+  if (q.status !== 'Aguardando cliente' && q.status !== 'Escolhido') return recusa('Esta cotação não está aberta para escolha.')
+  const p = q.propostas.find((x) => x.id === propostaId)
+  if (!p) return recusa('Fornecedor não encontrado nesta cotação.')
+  q.status = 'Escolhido'
+  q.escolhida = p.fornecedor
+  q.comentarios.push([autor, mock.HOJE.slice(8, 10) + '/' + mock.HOJE.slice(5, 7), `Escolhi: ${p.fornecedor}${comentario?.trim() ? `. ${comentario.trim()}` : ''}`])
+  return resposta(true)
 }
 
 export function mudarStatusCotacao(id, status, escolhida = null) {

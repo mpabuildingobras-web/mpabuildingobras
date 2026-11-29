@@ -197,6 +197,7 @@ Mudar uma permissão é mudar, de uma vez: este quadro, o JSON, o `src/lib/permi
 
 - 28/11/2026 · Manuela · Medições no banco, pelo modelo da planilha de medição dela: o sócio lança o % de cada item do orçamento (100%, 10%...) e fica o saldo; a medição fechada vira conta a pagar do cliente (com vencimento) e conta a receber dos sócios, de todas as obras. Entra a obra de demonstração, que não entra em nenhuma soma dos sócios.
 - 28/11/2026 · Manuela · Volta ao menu dos sócios a tela de custos, agora chamada "Custos da obra": cada gasto pode dizer de qual contratado é, e a soma por pessoa aparece na obra. Continua só sócio; o cliente nunca vê custo.
+- 28/11/2026 · Manuela · Compras vira o quadro de concorrência: lista de itens, cada loja com o PDF da proposta e os valores por item, e o PDF do quadro. O cliente escolhe uma loja para a cotação toda ("Escolho esta loja", até ser comprada) e pode abrir o PDF de cada proposta depois que a cotação é enviada a ele.
 - 28/11/2026 · Manuela · Contratados, tarefas, compras, custos e fotos passam a ficar gravados no banco, com as mesmas regras do quadro (nenhuma permissão mudou). As fotos ficam numa pasta privada: só abre quem pode ver aquele diário.
 
 ## Em aberto
