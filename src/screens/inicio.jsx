@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Carregando, Icon, Vazio, useCarregar } from '../components'
 import { HOJE, buscarBaseGestao, carregarCronograma, listarDiarios, listarFotos, listarMedicoes } from '../lib/dados'
 import { montarDashboard, resumirObra, saudacao } from '../lib/dashboard'
@@ -78,16 +79,6 @@ function prazoDecorrido(o) {
   return Math.max(0, Math.min(1, (n(HOJE) - n(o.obra.data_inicio)) / total))
 }
 
-// No cartão do sócio cabem até 4 etapas: as atrasadas e em andamento, depois as próximas a começar.
-function etapasDoCartao(linhas, todas) {
-  if (todas) return { etapas: linhas, resto: 0 }
-  const abertas = linhas.filter((l) => !l.concluido)
-  const agora = abertas.filter((l) => l.inicioReal || l.cor === 'red')
-  const depois = abertas.filter((l) => !agora.includes(l)).sort((a, b) => a.inicio.localeCompare(b.inicio))
-  const etapas = [...agora, ...depois].slice(0, 4).sort((a, b) => a.inicio.localeCompare(b.inicio))
-  return { etapas, resto: linhas.length - etapas.length }
-}
-
 function Diario({ o }) {
   const st = o.diarioHoje
   if (st === 'Aprovado') return <span><b className="c-green">Diário aprovado</b><span className="label">o de hoje</span></span>
@@ -99,17 +90,17 @@ function Diario({ o }) {
 }
 
 // O cartão de uma obra na tela inicial: resumo (anel e barras), o cronograma da obra e quatro
-// números embaixo. Padrão enviado pela sócia em 30/11/2026. O sócio vê as etapas que importam
-// agora (até 4) e toca para abrir o cronograma; o cliente e a arquiteta veem todas as etapas.
+// números embaixo. Padrão enviado pela sócia em 30/11/2026. Para o sócio o cronograma vem
+// fechado (com muitas obras a tela ficaria comprida) e abre no botão "Ver cronograma";
+// o cliente e a arquiteta, que têm uma obra só, veem o cronograma sempre aberto.
 function CartaoObra({ o, socio, onAbrir }) {
-  const Tag = onAbrir ? 'button' : 'div'
+  const [aberto, setAberto] = useState(!socio)
   const proxima = o.linhas.filter((l) => !l.inicioReal && !l.concluido).sort((a, b) => a.inicio.localeCompare(b.inicio))[0]
   const atrasados = o.atrasados.length
   const tem = o.totalServicos > 0
-  const regua = tem ? montarRegua({ obra: o.obra, linhas: o.linhas, previsaoEntrega: o.previsao }) : null
-  const { etapas, resto } = tem ? etapasDoCartao(o.linhas, !socio) : { etapas: [], resto: 0 }
+  const regua = tem && aberto ? montarRegua({ obra: o.obra, linhas: o.linhas, previsaoEntrega: o.previsao }) : null
   return (
-    <Tag type={onAbrir ? 'button' : undefined} className={`dash-obra${onAbrir ? '' : ' dash-largo'}`} onClick={onAbrir}>
+    <div className={`dash-obra${socio ? '' : ' dash-largo'}`}>
       <span className="dash-obra-topo">
         <span>
           <span className="dash-obra-nome">{o.nome}</span>
@@ -124,16 +115,6 @@ function CartaoObra({ o, socio, onAbrir }) {
           <span className="dash-obra-meio">
             <Anel fracao={o.realizado} tamanho={104} grossura={9} legenda="realizado" />
             <Barras previsto={o.previsto} realizado={o.realizado} tempo={prazoDecorrido(o)} />
-          </span>
-          <span className="dash-obra-crono">
-            <span className="dash-obra-crono-topo"><span className="label">{socio ? 'Etapas de agora' : 'Cronograma'}</span><LegendaCronograma /></span>
-            {etapas.length === 0 ? <span className="label">Todas as etapas concluídas.</span> : (
-              <span className="lt dash-lt">
-                <CabecalhoMeses regua={regua} />
-                {etapas.map((l) => <LinhaEtapa key={l.id} l={l} regua={regua} />)}
-              </span>
-            )}
-            {resto > 0 && <span className="label dash-resto">+ {plural(resto, 'etapa', 'etapas')} no cronograma</span>}
           </span>
         </>
       )}
@@ -153,7 +134,26 @@ function CartaoObra({ o, socio, onAbrir }) {
         )}
         {socio ? <Diario o={o} /> : <span><b className="num">{o.ultimoDiario ? ddmm(o.ultimoDiario) : '—'}</b><span className="label">último diário</span></span>}
       </span>
-    </Tag>
+      {tem && aberto && (
+        <span className="dash-obra-crono">
+          <span className="dash-obra-crono-topo"><span className="label">Cronograma</span><LegendaCronograma /></span>
+          <span className="lt dash-lt">
+            <CabecalhoMeses regua={regua} />
+            {o.linhas.map((l) => <LinhaEtapa key={l.id} l={l} regua={regua} />)}
+          </span>
+        </span>
+      )}
+      {socio && (
+        <span className="dash-obra-acoes">
+          {tem && (
+            <button type="button" className="btn" aria-expanded={aberto} onClick={() => setAberto((x) => !x)}>
+              {aberto ? 'Esconder cronograma' : 'Ver cronograma'}
+            </button>
+          )}
+          <button type="button" className="btn btn-primary" onClick={onAbrir}>Abrir obra</button>
+        </span>
+      )}
+    </div>
   )
 }
 

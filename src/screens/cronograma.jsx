@@ -290,15 +290,21 @@ function barrasDaEtapa(l, { x, larg }) {
   if (temPlano) out.push(<i key="p" className="lt-b lt-plan" style={{ left: x(l.inicio_planejado), width: larg(l.inicio_planejado, l.termino_planejado) }} />)
   else out.push(<i key="p" className="lt-b lt-plan" style={{ left: x(l.inicio), width: larg(l.inicio, l.termino) }} />)
   // Realizado: do primeiro diário até o término real (ou até hoje, se está em andamento).
-  if (l.inicioReal) {
-    const ate = l.terminoReal ?? (HOJE < l.inicioReal ? l.inicioReal : HOJE)
+  // Etapa concluída sem lançamento no diário (a sócia deu a data): começa no início planejado.
+  let comeco = l.inicioReal
+  if (!comeco && l.terminoReal) {
+    const base = l.inicio_planejado ?? l.inicio
+    comeco = base && base <= l.terminoReal ? base : l.terminoReal
+  }
+  if (comeco) {
+    const ate = l.terminoReal ?? (HOJE < comeco ? comeco : HOJE)
     const limite = temPlano ? l.termino_planejado : null
     if (limite && ate > limite) {
-      if (l.inicioReal <= limite) out.push(<i key="r" className="lt-b lt-real" style={{ left: x(l.inicioReal), width: larg(l.inicioReal, limite) }} />)
-      const de = l.inicioReal > limite ? l.inicioReal : iso(num(limite) + 1)
+      if (comeco <= limite) out.push(<i key="r" className="lt-b lt-real" style={{ left: x(comeco), width: larg(comeco, limite) }} />)
+      const de = comeco > limite ? comeco : iso(num(limite) + 1)
       out.push(<i key="a" className="lt-b lt-atraso" style={{ left: x(de), width: larg(de, ate) }} />)
     } else {
-      out.push(<i key="r" className="lt-b lt-real" style={{ left: x(l.inicioReal), width: larg(l.inicioReal, ate) }} />)
+      out.push(<i key="r" className="lt-b lt-real" style={{ left: x(comeco), width: larg(comeco, ate) }} />)
     }
   }
   // O que falta (só com plano: sem plano, a barra clara já é a previsão).
