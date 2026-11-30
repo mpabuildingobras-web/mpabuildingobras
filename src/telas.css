@@ -1348,3 +1348,6 @@ div.dash-obra:hover { transform: none; box-shadow: var(--sombra-cartao); }
 /* Cartão do sócio: cronograma fecha e abre por obra (30/11/2026). */
 .dash-obra-acoes { display: flex; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--line-soft); padding-top: 14px; }
 .dash-obra-acoes .btn { flex: 1 1 160px; }
+
+/* Cores do cronograma (30/11/2026, pedido da sócia): realizado em verde, atraso em vermelho. */
+.lt-real { background: var(--green); }
