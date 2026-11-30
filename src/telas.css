@@ -1232,3 +1232,115 @@ label.foto-add.ocupado { opacity: .6; cursor: progress; }
 .cot-loja-acoes { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 @media (max-width: 640px) { .cot-tabela .cot-item { min-width: 120px; } .cot-tabela { font-size: 13px; } }
 .etapa-leitura { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; align-items: baseline; }
+
+/* Cronograma (30/11/2026): resumo com anel + barras planejado x realizado, mistura das opções A e G. */
+.anel circle { fill: none; stroke-width: 4; }
+.anel .anel-fundo { stroke: var(--line-soft); }
+.anel-ink .anel-feito { stroke: var(--ink); }
+.anel-green .anel-feito { stroke: var(--green); }
+.anel-red .anel-feito { stroke: var(--red); }
+.anel text { font-size: 9px; font-weight: 700; fill: var(--ink); font-family: var(--sans); }
+.anel { flex: none; }
+
+.lt-resumo { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 16px; align-items: center; padding: 16px 18px; }
+.lt-resumo > div { display: grid; gap: 2px; }
+.lt-resumo b { font-size: 22px; font-weight: 600; }
+@media (max-width: 640px) {
+  .lt-resumo { grid-template-columns: auto 1fr 1fr; gap: 10px 14px; }
+  .lt-resumo > svg { grid-row: span 2; }
+  .lt-resumo b { font-size: 18px; }
+}
+
+.lt-topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.lt-legenda { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 13px; color: var(--slate); }
+.lt-legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.lt-lg { display: inline-block; width: 18px; height: 8px; border-radius: 4px; position: static; }
+.lt-lg-hoje { width: 0; height: 12px; border-radius: 0; border-left: 2px dashed var(--red); }
+
+.lt { padding: 6px 0; overflow: hidden; }
+.lt-linha {
+  display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 12px; align-items: center;
+  width: 100%; padding: 8px 16px; border: 0; border-top: 1px solid var(--line-soft); background: none;
+  text-align: left; font: inherit; color: inherit; cursor: pointer; min-height: var(--tap);
+}
+.lt-linha:hover { background: var(--destaque); }
+.lt-linha.sel { background: var(--destaque); box-shadow: inset 3px 0 0 var(--ink); }
+.lt-cab { border-top: 0; cursor: default; min-height: 0; padding-top: 4px; padding-bottom: 4px; }
+.lt-cab:hover { background: none; }
+.lt-frente { padding: 12px 16px 4px; border-top: 1px solid var(--line); }
+.lt-nome { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.lt-nome > span { display: grid; min-width: 0; }
+.lt-nome b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lt-nome .label { white-space: normal; }
+
+.lt-trilho { position: relative; height: 26px; display: block; }
+.lt-meses { height: 18px; font-size: 12px; color: var(--slate); }
+.lt-meses > span { position: absolute; top: 0; padding-left: 4px; border-left: 1px solid var(--line); white-space: nowrap; overflow: hidden; }
+.lt-meses > .lt-hoje-rot { border: 0; padding: 0 4px; transform: translateX(-50%); color: var(--red-ink); font-weight: 700; background: var(--white); width: auto; z-index: 1; }
+.lt-div { position: absolute; top: -8px; bottom: -8px; border-left: 1px solid var(--line-soft); }
+.lt-hoje { position: absolute; top: -8px; bottom: -8px; border-left: 2px dashed var(--red); z-index: 2; }
+
+.lt-b { position: absolute; height: 8px; border-radius: 4px; min-width: 3px; }
+.lt-plan { background: #CFCFCB; }
+.lt-b.lt-plan { top: 3px; }
+.lt-real { background: var(--ink); }
+.lt-atraso { background: var(--red); }
+.lt-falta { background: var(--white); border: 1.5px dashed var(--linha-campo); }
+.lt-falta.red { border-color: var(--red); }
+.lt-b.lt-real, .lt-b.lt-atraso, .lt-b.lt-falta { top: 14px; }
+
+@media (max-width: 640px) {
+  .lt-linha { grid-template-columns: minmax(0, 132px) minmax(0, 1fr); gap: 8px; padding: 8px 12px; }
+  .lt-nome { gap: 6px; }
+  .lt-nome .anel { width: 22px; height: 22px; }
+  .lt-frente { padding: 10px 12px 4px; }
+}
+
+/* Início (30/11/2026): cartão da obra no padrão enviado pela sócia (nome grande, anel "realizado",
+   barras, o cronograma da obra e quatro números embaixo). */
+.dash-obras { grid-template-columns: 1fr; }
+div.dash-obra { cursor: default; }
+div.dash-obra:hover { transform: none; box-shadow: var(--sombra-cartao); }
+.dash-obra { gap: 18px; padding: 20px 20px 18px; }
+.dash-obra-nome { font-size: 24px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; }
+.dash-obra-meio { grid-template-columns: auto minmax(0, 1fr); gap: 22px; }
+.dash-anel-n { display: grid; justify-items: center; line-height: 1; }
+.dash-obra .dash-anel-n { font-size: 26px; }
+.dash-anel-n small { font-size: 12px; font-weight: 500; color: var(--slate); letter-spacing: 0; margin-top: 4px; }
+.dash-barra .bar.tempo > i { background: var(--slate); }
+
+.dash-obra-crono { display: grid; gap: 8px; border-top: 1px solid var(--line-soft); padding-top: 14px; }
+.dash-obra-crono-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+.dash-obra-crono-topo .lt-legenda { font-size: 12px; gap: 4px 10px; }
+.dash-lt { display: block; padding: 0; border: 0; box-shadow: none; }
+.dash-lt .lt-linha { padding: 7px 0; }
+.dash-lt .lt-cab { padding: 0 0 2px; }
+.lt-so-ver { cursor: inherit; }
+.lt-so-ver:hover { background: none; }
+.lt-linha.lt-so-ver, .lt-cab { display: grid; }
+.dash-lt .lt-meses > .lt-hoje-rot { background: var(--white); }
+.dash-resto { color: var(--slate); }
+
+.dash-obra-grade {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px;
+  border-top: 1px solid var(--line-soft); padding-top: 16px;
+}
+.dash-obra-grade > span { display: grid; gap: 2px; min-width: 0; }
+.dash-obra-grade b { font-size: 18px; font-weight: 700; line-height: 1.2; }
+.dash-obra-grade .label { font-size: 14px; }
+@media (max-width: 640px) {
+  .dash-obra { padding: 18px 16px 16px; }
+  .dash-obra-nome { font-size: 21px; }
+  .dash-obra-meio { gap: 16px; }
+  .dash-obra-grade b { font-size: 16px; }
+  .dash-lt .lt-linha { grid-template-columns: minmax(0, 120px) minmax(0, 1fr); }
+}
+
+/* Ajustes de 30/11/2026 depois de olhar no celular: nome da etapa inteiro em cima da barra. */
+.dash-obra-grade { align-items: start; }
+.dash-obra-grade > span { align-content: start; }
+@media (max-width: 640px) {
+  .lt-linha, .dash-lt .lt-linha { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .lt-cab > span:first-child { display: none; }
+  .lt-nome b { white-space: normal; }
+}

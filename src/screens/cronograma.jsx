@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Carregando, Vazio, useAviso, useCarregar, useOcupado } from '../components'
 import { HOJE, carregarCronograma, listarContratados, salvarDatasDoCronograma } from '../lib/dados'
 import { calcularCascata, datasAutomaticas, prazoDaEtapa, problemaNasDatas, statusQueContam } from '../lib/cronograma'
@@ -9,7 +9,7 @@ async function carregar() {
   return { data: { ...cr.data, contratados: fu.data }, erro: cr.erro ?? fu.erro }
 }
 
-// Duas abas: o gráfico (Gantt) e as Datas das etapas, onde a sócia põe o início e o término
+// Duas abas: o cronograma (resumo + barras) e as Datas das etapas, onde a sócia põe o início e o término
 // planejados de cada etapa e o dia em que terminou. Sem datas ainda, abre direto em Datas.
 // Quem não é sócio (cliente e arquiteta, desde 30/11/2026) só vê: o gráfico e as datas planejadas
 // e realizadas de cada etapa, sem editar nada e contando só os diários aprovados.
@@ -18,14 +18,14 @@ export function Cronograma({ goto, perfil = 'socio' }) {
   const estado = useCarregar(carregar)
   const [aba, setAba] = useState(null)
   const semDatas = estado.data && estado.data.servicos.length > 0 && !estado.data.servicos.some((s) => s.termino_planejado)
-  const abaAtual = aba ?? (!socio || semDatas ? 'datas' : 'grafico')
+  const abaAtual = aba ?? (socio && semDatas ? 'datas' : 'grafico')
   return (
     <Carregando estado={estado}>
       {estado.data && (
         <>
           {estado.data.servicos.length > 0 && (
             <div className="seg seg-2 crono-abas" aria-label="Ver">
-              <button aria-pressed={abaAtual === 'grafico'} onClick={() => setAba('grafico')}>Gráfico</button>
+              <button aria-pressed={abaAtual === 'grafico'} onClick={() => setAba('grafico')}>Cronograma</button>
               <button aria-pressed={abaAtual === 'datas'} onClick={() => setAba('datas')}>Datas das etapas</button>
             </div>
           )}
@@ -223,51 +223,162 @@ function DatasDasEtapas({ dados, onSalvo }) {
   )
 }
 
-// Posição no eixo: dias corridos desde a segunda-feira da semana de início da obra.
+// Posição no eixo: dias corridos (cada dia vale o mesmo na régua).
 const num = (iso) => { const [a, m, d] = iso.split('-').map(Number); return Date.UTC(a, m - 1, d) / 864e5 }
 const iso = (n) => new Date(n * 864e5).toISOString().slice(0, 10)
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
+// O anel de avanço (0 a 1). A cor diz a situação: verde terminou no prazo, vermelho atrasou.
+function Anel({ pct, cor = 'ink', tamanho = 28, texto }) {
+  const r = 15
+  const volta = 2 * Math.PI * r
+  return (
+    <svg className={`anel anel-${cor}`} width={tamanho} height={tamanho} viewBox="0 0 36 36" aria-hidden="true">
+      <circle className="anel-fundo" cx="18" cy="18" r={r} />
+      {pct > 0 && <circle className="anel-feito" cx="18" cy="18" r={r} strokeDasharray={`${volta * Math.min(1, pct)} ${volta}`} transform="rotate(-90 18 18)" />}
+      {texto && <text x="18" y="21.5" textAnchor="middle">{texto}</text>}
+    </svg>
+  )
+}
+
+const atrasou = (l) => l.prazo?.situacao === 'Atrasado' || l.prazo?.situacao === 'Vai atrasar'
+const corDaEtapa = (l) => (atrasou(l) ? 'red' : l.concluido ? 'green' : 'ink')
+
+// A linha curta embaixo do nome da etapa.
+function resumoDaEtapa(l) {
+  const p = l.prazo
+  const dias = p?.dias ? ` ${diasUteis(p.dias)}` : ''
+  if (l.concluido) {
+    if (p?.situacao === 'Atrasado') return `terminou ${ddmm(l.terminoReal)}, atrasou${dias}`
+    if (p?.situacao === 'Antecipado') return `terminou ${ddmm(l.terminoReal)}, adiantou${dias}`
+    return `terminou ${ddmm(l.terminoReal)}${p?.situacao === 'No prazo' ? ', no prazo' : ''}`
+  }
+  if (p?.situacao === 'Atrasado') return `atrasada${dias}`
+  if (l.inicioReal) return `${Math.round(l.pct * 100)}% · até ${ddmm(l.termino)}${p?.situacao === 'Vai atrasar' ? `, vai atrasar${dias}` : ''}`
+  return `começa ${ddmm(l.inicio)}${p?.situacao === 'Vai atrasar' ? `, vai atrasar${dias}` : ''}`
+}
+
+// A régua das barras: do primeiro dia do mês do início até o fim do mês da última data.
+// Usada aqui e nos cartões da tela inicial.
+export function montarRegua({ obra, linhas, previsaoEntrega }) {
+  const todas = [obra.data_inicio, obra.data_entrega, previsaoEntrega, HOJE,
+    ...linhas.flatMap((l) => [l.inicio, l.termino, l.inicio_planejado, l.termino_planejado, l.inicioReal])].filter(Boolean)
+  const menor = todas.reduce((a, b) => (a < b ? a : b))
+  const maiorData = todas.reduce((a, b) => (a > b ? a : b))
+  const ini = num(`${menor.slice(0, 7)}-01`)
+  const [ua, um] = maiorData.slice(0, 7).split('-').map(Number)
+  const fim = Date.UTC(ua, um, 1) / 864e5 // primeiro dia do mês seguinte
+  const total = fim - ini
+  const x = (d) => `${((num(d) - ini) / total) * 100}%`
+  const larg = (a, b) => `${(Math.max(1, num(b) - num(a) + 1) / total) * 100}%`
+  const meses = []
+  for (let d = ini; d < fim;) {
+    const t = iso(d)
+    const [a, m] = t.split('-').map(Number)
+    const prox = Date.UTC(a, m, 1) / 864e5
+    meses.push({ key: t, left: x(t), width: `${((prox - d) / total) * 100}%`, txt: `${MESES[m - 1]}${m === 1 || d === ini ? ` ${String(a).slice(2)}` : ''}` })
+    d = prox
+  }
+  return { x, larg, meses, hojeDentro: num(HOJE) >= ini && num(HOJE) < fim }
+}
+
+// Barras de uma etapa: planejado (claro), realizado (preto), atraso (vermelho), falta (tracejado).
+function barrasDaEtapa(l, { x, larg }) {
+  const temPlano = l.inicio_planejado && l.termino_planejado
+  const out = []
+  // Sem datas da sócia, a barra clara é a previsão da cadeia.
+  if (temPlano) out.push(<i key="p" className="lt-b lt-plan" style={{ left: x(l.inicio_planejado), width: larg(l.inicio_planejado, l.termino_planejado) }} />)
+  else out.push(<i key="p" className="lt-b lt-plan" style={{ left: x(l.inicio), width: larg(l.inicio, l.termino) }} />)
+  // Realizado: do primeiro diário até o término real (ou até hoje, se está em andamento).
+  if (l.inicioReal) {
+    const ate = l.terminoReal ?? (HOJE < l.inicioReal ? l.inicioReal : HOJE)
+    const limite = temPlano ? l.termino_planejado : null
+    if (limite && ate > limite) {
+      if (l.inicioReal <= limite) out.push(<i key="r" className="lt-b lt-real" style={{ left: x(l.inicioReal), width: larg(l.inicioReal, limite) }} />)
+      const de = l.inicioReal > limite ? l.inicioReal : iso(num(limite) + 1)
+      out.push(<i key="a" className="lt-b lt-atraso" style={{ left: x(de), width: larg(de, ate) }} />)
+    } else {
+      out.push(<i key="r" className="lt-b lt-real" style={{ left: x(l.inicioReal), width: larg(l.inicioReal, ate) }} />)
+    }
+  }
+  // O que falta (só com plano: sem plano, a barra clara já é a previsão).
+  if (!l.concluido && temPlano) {
+    const de = l.inicioReal ? iso(num(HOJE) + 1) : l.inicio
+    if (de <= l.termino) out.push(<i key="f" className={`lt-b lt-falta${atrasou(l) ? ' red' : ''}`} style={{ left: x(de), width: larg(de, l.termino) }} />)
+  }
+  return out
+}
+
+export function CabecalhoMeses({ regua }) {
+  return (
+    <span className="lt-linha lt-cab">
+      <span />
+      <span className="lt-trilho lt-meses">
+        {regua.meses.map((m) => <span key={m.key} style={{ left: m.left, width: m.width }}>{m.txt}</span>)}
+      </span>
+    </span>
+  )
+}
+
+// Uma linha do cronograma. Com onClick vira botão; sem, é só leitura (dentro do cartão da tela inicial).
+export function LinhaEtapa({ l, regua, sel = false, onClick }) {
+  const Tag = onClick ? 'button' : 'span'
+  return (
+    <Tag type={onClick ? 'button' : undefined} className={`lt-linha${sel ? ' sel' : ''}${onClick ? '' : ' lt-so-ver'}`} onClick={onClick}
+      aria-label={onClick ? `${l.nome}: ${resumoDaEtapa(l)}` : undefined}>
+      <span className="lt-nome">
+        <Anel pct={l.pct} cor={corDaEtapa(l)} />
+        <span><b>{l.nome}</b><span className={`label${atrasou(l) ? ' c-red' : ''}`}>{resumoDaEtapa(l)}</span></span>
+      </span>
+      <span className="lt-trilho">
+        {regua.meses.map((m) => <i key={m.key} className="lt-div" style={{ left: m.left }} />)}
+        {barrasDaEtapa(l, regua)}
+        {regua.hojeDentro && <i className="lt-hoje" style={{ left: regua.x(HOJE) }} />}
+      </span>
+    </Tag>
+  )
+}
+
+export function LegendaCronograma() {
+  return (
+    <span className="lt-legenda">
+      <span><i className="lt-lg lt-plan" />Planejado</span>
+      <span><i className="lt-lg lt-real" />Realizado</span>
+      <span><i className="lt-lg lt-falta" />Falta fazer</span>
+      <span><i className="lt-lg lt-atraso" />Atraso</span>
+      <span><i className="lt-lg lt-lg-hoje" />Hoje</span>
+    </span>
+  )
+}
+
+// O cronograma: no topo o resumo da obra (anel com o avanço geral, início, término previsto e
+// situação); embaixo, uma linha por etapa com a barra clara do planejado e, sobre ela, a escura
+// do realizado (o trecho depois do término planejado fica vermelho). O que ainda falta fazer
+// aparece tracejado. Visual escolhido pela sócia em 30/11/2026 (mistura das opções A e G).
 function Gantt({ dados, goto, socio = true, perfil = 'socio' }) {
   const { obra, servicos, execucoes, contratados } = dados
-  const [dw, setDw] = useState(20)
   const [sel, setSel] = useState(null)
-  const rolagem = useRef(null)
 
   const temServicos = servicos.length > 0
-  const c = temServicos ? calcularCascata({ servicos, execucoes, obra, hoje: HOJE, contam: statusQueContam(perfil) }) : null
-
-  const inicio = (() => { const n = num(obra.data_inicio); const sem = new Date(n * 864e5).getUTCDay(); return n - ((sem + 6) % 7) })()
-  const fimDatas = c ? [c.previsaoEntrega, obra.data_entrega] : [obra.data_entrega]
-  const dias = Math.ceil((Math.max(...fimDatas.map(num)) + 8 - inicio) / 7) * 7
-  const idx = (d) => num(d) - inicio
-
-  useEffect(() => {
-    const el = rolagem.current
-    if (!el) return
-    const lw = el.querySelector('.g-label')?.offsetWidth ?? 140
-    el.scrollLeft = Math.max(0, idx(HOJE) * dw - (el.clientWidth - lw) / 3)
-  }, [dw])
-
   if (!temServicos) {
     return <Vazio icone="crono" titulo="Esta obra ainda não tem cronograma"
       texto={socio ? 'Cadastre as frentes e os serviços desta obra, com a duração e de quem cada um depende.' : 'O cronograma aparece aqui assim que a engenharia montar.'}
       botao={socio ? 'Cadastrar o primeiro serviço' : null} onBotao={() => goto('editarServico')} />
   }
 
+  const c = calcularCascata({ servicos, execucoes, obra, hoje: HOJE, contam: statusQueContam(perfil) })
   const nome = (id) => contratados.find((f) => f.id === id)?.nome ?? '—'
-  const semanas = []
-  const diasCab = []
-  for (let i = 0; i < dias; i++) {
-    const d = iso(inicio + i)
-    const sem = new Date((inicio + i) * 864e5).getUTCDay()
-    if (i % 7 === 0) semanas.push(<div key={i} className="g-sem" style={{ '--s': i }}>{ddmm(d)}</div>)
-    diasCab.push(<div key={i} className={`g-dia${sem % 6 === 0 ? ' fds' : ''}`} style={{ '--s': i }}>{Number(d.slice(8))}</div>)
-  }
-  const fds = Array.from({ length: dias / 7 }, (_, k) => <div key={k} className="g-fds" style={{ '--s': k * 7 + 5 }} />)
+
+  const r = montarRegua({ obra, linhas: c.linhas, previsaoEntrega: c.previsaoEntrega })
+
+  // Avanço geral: média do avanço das etapas, pesada pela duração.
+  const peso = c.linhas.reduce((t, l) => t + (l.duracao || 1), 0)
+  const geral = c.linhas.reduce((t, l) => t + l.pct * (l.duracao || 1), 0) / (peso || 1)
+  const atrasoObra = c.diasAtrasoEntrega
 
   const frentes = []
   for (const l of c.linhas) {
-    let f = frentes.find((x) => x.frente === l.frente)
+    let f = frentes.find((y) => y.frente === l.frente)
     if (!f) { f = { frente: l.frente, linhas: [] }; frentes.push(f) }
     f.linhas.push(l)
   }
@@ -275,93 +386,51 @@ function Gantt({ dados, goto, socio = true, perfil = 'socio' }) {
 
   return (
     <>
-      <div className="page-title">
-        <span className="label">Cadeia de serviços</span>
-        <h1>Previsão {ddmm(c.previsaoEntrega)}, contratada {ddmm(obra.data_entrega)}</h1>
-        <p>Cada serviço só começa quando o anterior termina. Se um atrasar, as barras seguintes andam juntas.</p>
+      <div className="section">
+        <div className="panel lt-resumo">
+          <Anel pct={geral} tamanho={72} texto={`${Math.round(geral * 100)}%`} cor={atrasoObra > 0 ? 'red' : 'ink'} />
+          <div><span className="label">Início</span><b className="num">{ddmm(obra.data_inicio)}</b></div>
+          <div><span className="label">Término previsto</span><b className="num">{ddmm(c.previsaoEntrega)}</b>
+            {c.previsaoEntrega !== obra.data_entrega && <span className="label">contratado {ddmm(obra.data_entrega)}</span>}</div>
+          <div><span className="label">Situação</span>
+            <b className={atrasoObra > 0 ? 'c-red' : 'c-green'}>{atrasoObra > 0 ? `+${diasUteis(atrasoObra)}` : 'No prazo'}</b></div>
+        </div>
       </div>
       <div className="section">
-        <div className="gantt-tools">
-          <div className="seg seg-2" aria-label="Escala">
-            <button aria-pressed={dw === 11} onClick={() => setDw(11)}>Compacto</button>
-            <button aria-pressed={dw === 20} onClick={() => setDw(20)}>Detalhado</button>
-          </div>
+        <div className="lt-topo">
+          <LegendaCronograma />
           {socio && <button className="btn btn-primary" onClick={() => goto('editarServico')}>+ Novo serviço</button>}
         </div>
-        <div className="gantt-legenda">
-          <span><i className="lg lg-done"></i>Concluído</span>
-          <span><i className="lg lg-exec"></i>Executado</span>
-          <span><i className="lg lg-prev"></i>Previsto</span>
-          <span><i className="lg lg-late"></i>Passa do limite</span>
-          <span><i className="lg lg-hoje"></i>Hoje</span>
-          <span><i className="lg lg-entrega"></i>Entrega contratada</span>
-        </div>
-      </div>
-      <div className="section">
-        <div ref={rolagem} data-sem-puxar className={`gantt${dw < 16 ? ' compacto' : ''}`} style={{ '--dw': `${dw}px` }} tabIndex={0} aria-label="Gráfico de Gantt, role para os lados">
-          <div className="g-inner" style={{ width: `calc(var(--lw) + var(--dw) * ${dias})` }}>
-            <div className="g-row g-head">
-              <div className="g-label"><span className="label">Serviço</span></div>
-              <div className="g-tl" style={{ width: `calc(var(--dw) * ${dias})` }}>
-                <div className="g-sems">{semanas}</div>
-                <div className="g-dias">{diasCab}</div>
-              </div>
+        <div className="panel lt">
+          <CabecalhoMeses regua={r} />
+          {frentes.map((f) => (
+            <div key={f.frente ?? '-'}>
+              {frentes.length > 1 && <div className="lt-frente label">{f.frente || 'Sem frente'}</div>}
+              {f.linhas.map((l) => <LinhaEtapa key={l.id} l={l} regua={r} sel={sel === l.id} onClick={() => setSel(l.id)} />)}
             </div>
-            <div className="g-layer">
-              {fds}
-              <div className="g-linha hoje" style={{ '--s': idx(HOJE) }}><span>Hoje {ddmm(HOJE)}</span></div>
-              <div className="g-linha entrega" style={{ '--s': idx(obra.data_entrega) }}><span>Entrega {ddmm(obra.data_entrega)}</span></div>
-            </div>
-            {frentes.map((f) => (
-              <div key={f.frente}>
-                <div className="g-row g-grupo"><div className="g-label"><span className="label">{f.frente}</span></div><div className="g-tl" /></div>
-                {f.linhas.map((l) => {
-                  const a = idx(l.inicio)
-                  const b = idx(l.termino)
-                  const lf = idx(l.limiteTermino)
-                  const passa = !l.concluido && b > lf
-                  return (
-                    <div key={l.id} className={`g-row${sel === l.id ? ' sel' : ''}`} onClick={() => setSel(l.id)}>
-                      <div className="g-label">
-                        <span className="g-nome">{l.nome}</span>
-                        <span className="label">{l.responsavel_id ? `${nome(l.responsavel_id)}, ` : ''}<b className={l.concluido ? 'c-green' : ''}>{Math.round(l.pct * 100)}%</b></span>
-                      </div>
-                      <div className="g-tl" style={{ width: `calc(var(--dw) * ${dias})` }}>
-                        <button className={`g-bar${l.concluido ? ' done' : ''}`} style={{ '--s': a, '--n': b - a + 1 }} aria-label={`${l.nome}, ${ddmm(l.inicio)} a ${ddmm(l.termino)}`}>
-                          <i className="g-exec" style={{ width: `${l.pct * 100}%` }} />
-                          {passa && <i className="g-late" style={{ '--s': Math.max(0, lf + 1 - a), '--n': Math.min(b - a + 1, b - lf) }} />}
-                        </button>
-                        <span className={`g-fim label ${l.concluido ? '' : passa ? 'c-red' : 'c-green'}`} style={{ '--s': b + 1 }}>
-                          {l.concluido ? '✓ ' : ''}{ddmm(l.termino)}
-                        </span>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            ))}
-          </div>
+          ))}
         </div>
         <div className="panel gantt-info">
           {s ? (
             <>
-              <span className="label">{[s.frente, s.responsavel_id && nome(s.responsavel_id)].filter(Boolean).join(', ')}</span>
+              <span className="label">{[s.frente, socio && s.responsavel_id && nome(s.responsavel_id)].filter(Boolean).join(', ')}</span>
               <strong>{s.nome}</strong>
               <div className="gi-grid">
-                <div><span className="label">{s.inicioReal ? 'Início' : 'Início prev.'}</span><b className="num">{ddmm(s.inicio)}</b></div>
-                <div><span className="label">{s.concluido ? 'Término' : 'Término prev.'}</span><b className={`num ${!s.concluido && s.folga < 0 ? 'c-red' : ''}`}>{ddmm(s.termino)}</b></div>
-                <div><span className="label">Programar até</span><b className="num">{ddmm(s.limiteProgramar)}</b></div>
-                <div><span className="label">Limite de término</span><b className="num">{ddmm(s.limiteTermino)}</b></div>
+                <div><span className="label">Planejado</span><b className="num">{s.termino_planejado ? `${s.inicio_planejado ? ddmm(s.inicio_planejado) : '—'} a ${ddmm(s.termino_planejado)}` : '—'}</b></div>
+                <div><span className="label">Realizado</span><b className="num">{!s.inicioReal ? 'não começou' : s.terminoReal ? `${ddmm(s.inicioReal)} a ${ddmm(s.terminoReal)}` : `desde ${ddmm(s.inicioReal)}`}</b></div>
+                {!s.concluido && <div><span className="label">Previsão atual</span><b className={`num ${atrasou(s) ? 'c-red' : ''}`}>{ddmm(s.inicio)} a {ddmm(s.termino)}</b></div>}
+                <div><span className="label">Avanço</span><b className="num">{Math.round(s.pct * 100)}%</b></div>
+                {socio && <div><span className="label">Programar até</span><b className="num">{ddmm(s.limiteProgramar)}</b></div>}
+                {socio && <div><span className="label">Limite de término</span><b className="num">{ddmm(s.limiteTermino)}</b></div>}
               </div>
-              {s.termino_planejado && <span className="label">Planejado: {s.inicio_planejado ? ddmm(s.inicio_planejado) : '—'} a {ddmm(s.termino_planejado)}</span>}
               <TextoPrazo prazo={s.prazo} />
-              <span className="label">Depende de: {s.deps.length ? s.deps.map((d) => c.linhas.find((x) => x.id === d)?.nome).join(', ') : 'ninguém (primeiro da cadeia)'}</span>
+              {socio && <span className="label">Depende de: {s.deps.length ? s.deps.map((d) => c.linhas.find((y) => y.id === d)?.nome).join(', ') : 'ninguém (primeiro da cadeia)'}</span>}
               {socio && <button className="btn" onClick={() => goto('editarServico', { id: s.id })}>Editar serviço</button>}
             </>
           ) : (
             <>
-              <span className="label">Toque numa barra</span>
-              <strong>para ver datas, limite e de quem o serviço depende.</strong>
+              <span className="label">Toque numa etapa</span>
+              <strong>para ver as datas planejadas e realizadas.</strong>
             </>
           )}
         </div>

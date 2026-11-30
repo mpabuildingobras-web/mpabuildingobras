@@ -4,9 +4,12 @@ import { montarDashboard, resumirObra, saudacao } from '../lib/dashboard'
 import { dataBR, ddmm } from '../lib/formato'
 import { useObra } from '../lib/ObraContext'
 import { porcento, reais } from '../lib/orcamento'
+import { ehDiaUtil } from '../lib/cronograma'
 import { carregarResumoOrcamento } from './orcamento'
+import { CabecalhoMeses, LegendaCronograma, LinhaEtapa, montarRegua } from './cronograma'
 
-// Tela inicial (Dashboard). Sócio: todas as obras. Cliente: só a obra dele, só o aprovado.
+// Tela inicial (Dashboard). Sócio: um cartão por obra. Cliente e arquiteta: o cartão da obra deles,
+// com o cronograma inteiro, contando só o aprovado.
 export function Inicio(props) {
   return props.perfil === 'cliente' || props.perfil === 'arquiteta' ? <InicioCliente {...props} /> : <InicioSocio {...props} />
 }
@@ -22,7 +25,7 @@ function dataPorExtenso(iso) {
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`
 
 // Anel de avanço: o realizado em volta, o número no meio.
-function Anel({ fracao, tamanho = 76, grossura = 8, claro = false }) {
+function Anel({ fracao, tamanho = 76, grossura = 8, claro = false, legenda }) {
   const r = (tamanho - grossura) / 2
   const volta = 2 * Math.PI * r
   const f = Math.max(0, Math.min(1, fracao))
@@ -33,12 +36,12 @@ function Anel({ fracao, tamanho = 76, grossura = 8, claro = false }) {
         <circle className="feito" cx={tamanho / 2} cy={tamanho / 2} r={r} strokeWidth={grossura} fill="none"
           strokeDasharray={`${volta * f} ${volta}`} strokeLinecap="round" transform={`rotate(-90 ${tamanho / 2} ${tamanho / 2})`} />
       </svg>
-      <span className="dash-anel-n num">{Math.round(f * 100)}%</span>
+      <span className="dash-anel-n num">{Math.round(f * 100)}%{legenda && <small>{legenda}</small>}</span>
     </div>
   )
 }
 
-function Barras({ previsto, realizado }) {
+function Barras({ previsto, realizado, tempo = null }) {
   const atras = realizado + 0.005 < previsto
   return (
     <div className="dash-barras">
@@ -50,6 +53,12 @@ function Barras({ previsto, realizado }) {
         <span>Realizado</span><b className={`num ${atras ? 'c-red' : 'c-green'}`}>{porcento(realizado)}</b>
         <span className={`bar real ${atras ? 'atras' : ''}`}><i style={{ width: `${Math.min(realizado, 1) * 100}%` }}></i></span>
       </div>
+      {tempo !== null && (
+        <div className="dash-barra">
+          <span>Prazo decorrido</span><b className="num">{porcento(tempo)}</b>
+          <span className="bar tempo"><i style={{ width: `${Math.min(tempo, 1) * 100}%` }}></i></span>
+        </div>
+      )}
     </div>
   )
 }
@@ -58,6 +67,94 @@ function Selo({ obra }) {
   if (obra.atrasoEntrega > 0) return <span className="tag solid-red">−{plural(obra.atrasoEntrega, 'dia', 'dias')} no término</span>
   if (obra.saude === 'Atenção') return <span className="tag amber">Atenção</span>
   return <span className="tag green">No prazo</span>
+}
+
+// Quanto do prazo contratado já passou (0 a 1), em dias corridos.
+function prazoDecorrido(o) {
+  if (!o.obra.data_inicio || !o.obra.data_entrega) return 0
+  const n = (d) => new Date(`${d}T12:00:00Z`).getTime()
+  const total = n(o.obra.data_entrega) - n(o.obra.data_inicio)
+  if (total <= 0) return 0
+  return Math.max(0, Math.min(1, (n(HOJE) - n(o.obra.data_inicio)) / total))
+}
+
+// No cartão do sócio cabem até 4 etapas: as atrasadas e em andamento, depois as próximas a começar.
+function etapasDoCartao(linhas, todas) {
+  if (todas) return { etapas: linhas, resto: 0 }
+  const abertas = linhas.filter((l) => !l.concluido)
+  const agora = abertas.filter((l) => l.inicioReal || l.cor === 'red')
+  const depois = abertas.filter((l) => !agora.includes(l)).sort((a, b) => a.inicio.localeCompare(b.inicio))
+  const etapas = [...agora, ...depois].slice(0, 4).sort((a, b) => a.inicio.localeCompare(b.inicio))
+  return { etapas, resto: linhas.length - etapas.length }
+}
+
+function Diario({ o }) {
+  const st = o.diarioHoje
+  if (st === 'Aprovado') return <span><b className="c-green">Diário aprovado</b><span className="label">o de hoje</span></span>
+  if (st === 'Enviado') return <span><b>Diário enviado</b><span className="label">esperando aprovação</span></span>
+  if (st === 'Devolvido') return <span><b className="c-red">Diário devolvido</b><span className="label">precisa corrigir</span></span>
+  if (st === 'Rascunho') return <span><b className="c-red">Diário pendente</b><span className="label">em rascunho, não enviado</span></span>
+  if (HOJE >= o.obra.data_inicio && ehDiaUtil(HOJE)) return <span><b className="c-red">Diário pendente</b><span className="label">ainda não enviado</span></span>
+  return <span><b>Sem diário hoje</b><span className="label">último {o.ultimoDiario ? ddmm(o.ultimoDiario) : '—'}</span></span>
+}
+
+// O cartão de uma obra na tela inicial: resumo (anel e barras), o cronograma da obra e quatro
+// números embaixo. Padrão enviado pela sócia em 30/11/2026. O sócio vê as etapas que importam
+// agora (até 4) e toca para abrir o cronograma; o cliente e a arquiteta veem todas as etapas.
+function CartaoObra({ o, socio, onAbrir }) {
+  const Tag = onAbrir ? 'button' : 'div'
+  const proxima = o.linhas.filter((l) => !l.inicioReal && !l.concluido).sort((a, b) => a.inicio.localeCompare(b.inicio))[0]
+  const atrasados = o.atrasados.length
+  const tem = o.totalServicos > 0
+  const regua = tem ? montarRegua({ obra: o.obra, linhas: o.linhas, previsaoEntrega: o.previsao }) : null
+  const { etapas, resto } = tem ? etapasDoCartao(o.linhas, !socio) : { etapas: [], resto: 0 }
+  return (
+    <Tag type={onAbrir ? 'button' : undefined} className={`dash-obra${onAbrir ? '' : ' dash-largo'}`} onClick={onAbrir}>
+      <span className="dash-obra-topo">
+        <span>
+          <span className="dash-obra-nome">{o.nome}</span>
+          <span className="label">{o.codigo} · entrega {ddmm(o.previsao)}</span>
+        </span>
+        <Selo obra={o} />
+      </span>
+      {!tem ? (
+        <span className="label dash-sem">{socio ? 'Sem cronograma ainda. Importe o orçamento para começar.' : 'O cronograma aparece aqui assim que a engenharia montar.'}</span>
+      ) : (
+        <>
+          <span className="dash-obra-meio">
+            <Anel fracao={o.realizado} tamanho={104} grossura={9} legenda="realizado" />
+            <Barras previsto={o.previsto} realizado={o.realizado} tempo={prazoDecorrido(o)} />
+          </span>
+          <span className="dash-obra-crono">
+            <span className="dash-obra-crono-topo"><span className="label">{socio ? 'Etapas de agora' : 'Cronograma'}</span><LegendaCronograma /></span>
+            {etapas.length === 0 ? <span className="label">Todas as etapas concluídas.</span> : (
+              <span className="lt dash-lt">
+                <CabecalhoMeses regua={regua} />
+                {etapas.map((l) => <LinhaEtapa key={l.id} l={l} regua={regua} />)}
+              </span>
+            )}
+            {resto > 0 && <span className="label dash-resto">+ {plural(resto, 'etapa', 'etapas')} no cronograma</span>}
+          </span>
+        </>
+      )}
+      <span className="dash-obra-grade">
+        {socio ? (
+          <span><b className="num">{plural(o.efetivoHoje, 'pessoa', 'pessoas')}</b><span className="label">efetivo hoje</span></span>
+        ) : (
+          <span><b className="num">{ddmm(o.previsao)}</b><span className="label">{o.previsao === o.entrega ? 'entrega prevista, como combinado' : `entrega prevista (combinado ${ddmm(o.entrega)})`}</span></span>
+        )}
+        {proxima
+          ? <span><b>{proxima.nome}</b><span className="label">próxima etapa, começa {ddmm(proxima.inicio)}</span></span>
+          : <span><b>Sem próxima etapa</b><span className="label">todas já começaram</span></span>}
+        {socio ? (
+          <span><b className={atrasados ? 'c-red' : ''}>{plural(atrasados, 'serviço atrasado', 'serviços atrasados')}</b><span className="label">{o.concluidos} de {o.totalServicos} concluídos</span></span>
+        ) : (
+          <span><b className="num">{o.concluidos} de {o.totalServicos}</b><span className="label">etapas concluídas</span></span>
+        )}
+        {socio ? <Diario o={o} /> : <span><b className="num">{o.ultimoDiario ? ddmm(o.ultimoDiario) : '—'}</b><span className="label">último diário</span></span>}
+      </span>
+    </Tag>
+  )
 }
 
 // ---------- Sócio ----------
@@ -97,29 +194,7 @@ function InicioSocio({ usuario, goto }) {
           ) : (
             <div className="dash-corpo">
               <div className="dash-obras">
-                {d.obras.map((o) => (
-                  <button key={o.id} className="dash-obra" onClick={() => abrir(o.id)}>
-                    <span className="dash-obra-topo">
-                      <span>
-                        <span className="dash-obra-nome">{o.nome}</span>
-                        <span className="label">{o.codigo} · entrega {ddmm(o.previsao)}</span>
-                      </span>
-                      <Selo obra={o} />
-                    </span>
-                    {o.totalServicos === 0 ? (
-                      <span className="label dash-sem">Sem cronograma ainda. Importe o orçamento para começar.</span>
-                    ) : (
-                      <span className="dash-obra-meio">
-                        <Anel fracao={o.realizado} />
-                        <Barras previsto={o.previsto} realizado={o.realizado} />
-                      </span>
-                    )}
-                    <span className="dash-obra-pe">
-                      <span><b className="num">{o.concluidos}/{o.totalServicos}</b> serviços concluídos</span>
-                      <span>Último diário <b className="num">{o.ultimoDiario ? ddmm(o.ultimoDiario) : '—'}</b></span>
-                    </span>
-                  </button>
-                ))}
+                {d.obras.map((o) => <CartaoObra key={o.id} o={o} socio onAbrir={() => abrir(o.id, 'cronograma')} />)}
               </div>
 
               <aside className="dash-atencao panel">
@@ -187,7 +262,7 @@ function InicioCliente({ usuario, goto, perfil }) {
       {d && !d.obra && <Vazio icone="obra" titulo="Nenhuma obra liberada para você" texto="Fale com a engenharia para vincular a sua obra à sua conta." />}
       {d?.obra && (
         <div className="dash">
-          <section className="dash-hero dash-hero-cliente">
+          <section className="dash-hero">
             <div className="dash-hero-texto">
               <h1>{saudacao()}, {primeiroNome(usuario.nome)}.</h1>
               <p>{d.obra.nome} · {dataPorExtenso(HOJE)}</p>
@@ -200,18 +275,13 @@ function InicioCliente({ usuario, goto, perfil }) {
                 </p>
               )}
             </div>
-            {o.totalServicos > 0 && (
-              <div className="dash-hero-avanco">
-                <Anel fracao={o.realizado} tamanho={112} grossura={10} claro />
-                <Barras previsto={o.previsto} realizado={o.realizado} />
-              </div>
-            )}
           </section>
 
           {o.totalServicos === 0 ? (
             <Vazio icone="home" titulo="A obra ainda não começou" texto="Assim que o cronograma estiver pronto e o primeiro diário for aprovado, o avanço aparece aqui." />
           ) : (
             <div className="dash-cliente">
+              <CartaoObra o={o} socio={false} />
               {d.proximoPagamento && (
                 <button className={`panel dash-bloco dash-largo dash-pagar ${d.proximoPagamento.vencimento < HOJE ? 'vencido' : ''}`} onClick={() => goto('pagamentos')}>
                   <span className="label">{d.proximoPagamento.vencimento < HOJE ? 'Pagamento vencido' : 'Próximo pagamento'}</span>
@@ -219,23 +289,6 @@ function InicioCliente({ usuario, goto, perfil }) {
                   <span>Medição {d.proximoPagamento.numero} · vence em {dataBR(d.proximoPagamento.vencimento)}</span>
                 </button>
               )}
-              <div className="panel dash-bloco">
-                <h2>Acontecendo agora</h2>
-                {o.emAndamento.length === 0 ? <p className="label">Nenhum serviço em andamento hoje.</p> : o.emAndamento.map((s) => (
-                  <div key={s.id} className="dash-linha">
-                    <span>{s.nome}</span><b className="num">{porcento(s.pct)}</b>
-                    <span className="bar"><i style={{ width: `${s.pct * 100}%` }}></i></span>
-                  </div>
-                ))}
-              </div>
-              <div className="panel dash-bloco">
-                <h2>Próximas etapas</h2>
-                {o.proximos.length === 0 ? <p className="label">Tudo o que estava planejado já começou.</p> : o.proximos.map((s) => (
-                  <div key={s.id} className="dash-linha dash-linha-data">
-                    <span>{s.nome}</span><span className="label">a partir de <b className="num">{ddmm(s.inicio)}</b></span>
-                  </div>
-                ))}
-              </div>
               {d.resumo && (
                 <div className="panel dash-bloco dash-largo">
                   <h2>Etapas da obra</h2>

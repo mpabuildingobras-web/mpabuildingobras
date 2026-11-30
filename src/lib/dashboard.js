@@ -54,6 +54,11 @@ export function resumirObra({ obra, servicos, execucoes, diarios = [], tarefas =
     proximos: proximos.map((l) => ({ id: l.id, nome: l.nome, inicio: l.inicio })),
     ultimoDiario,
     efetivoHoje: diarioDeHoje?.qtd_pessoas ?? 0,
+    // Diário de hoje: null quando ainda não existe; senão o status (Rascunho, Enviado, Aprovado, Devolvido).
+    diarioHoje: diarioDeHoje?.status ?? null,
+    // Para o cronograma do cartão da tela inicial (mesmas barras da tela Cronograma).
+    obra: { id: obra.id, data_inicio: obra.data_inicio, data_entrega: obra.data_entrega },
+    linhas,
     diariosParaAprovar: diarios.filter((d) => d.status === STATUS_DIARIO.enviado).length,
     tarefasAbertas: tarefas.filter((t) => t.status !== 'Concluída').length,
     tarefasAtrasadas: tarefas.filter((t) => estaAtrasada(t, hoje)).length,
