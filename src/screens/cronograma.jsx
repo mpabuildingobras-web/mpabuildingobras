@@ -11,11 +11,14 @@ async function carregar() {
 
 // Duas abas: o gráfico (Gantt) e as Datas das etapas, onde a sócia põe o início e o término
 // planejados de cada etapa e o dia em que terminou. Sem datas ainda, abre direto em Datas.
-export function Cronograma({ goto }) {
+// Quem não é sócio (cliente e arquiteta, desde 30/11/2026) só vê: o gráfico e as datas planejadas
+// e realizadas de cada etapa, sem editar nada e contando só os diários aprovados.
+export function Cronograma({ goto, perfil = 'socio' }) {
+  const socio = perfil === 'socio'
   const estado = useCarregar(carregar)
   const [aba, setAba] = useState(null)
   const semDatas = estado.data && estado.data.servicos.length > 0 && !estado.data.servicos.some((s) => s.termino_planejado)
-  const abaAtual = aba ?? (semDatas ? 'datas' : 'grafico')
+  const abaAtual = aba ?? (!socio || semDatas ? 'datas' : 'grafico')
   return (
     <Carregando estado={estado}>
       {estado.data && (
@@ -27,8 +30,10 @@ export function Cronograma({ goto }) {
             </div>
           )}
           {abaAtual === 'datas' && estado.data.servicos.length > 0
-            ? <DatasDasEtapas dados={estado.data} onSalvo={() => { estado.recarregar(); setAba('grafico') }} />
-            : <Gantt dados={estado.data} goto={goto} />}
+            ? (socio
+              ? <DatasDasEtapas dados={estado.data} onSalvo={() => { estado.recarregar(); setAba('grafico') }} />
+              : <DatasSoLeitura dados={estado.data} perfil={perfil} />)
+            : <Gantt dados={estado.data} goto={goto} socio={socio} perfil={perfil} />}
         </>
       )}
     </Carregando>
@@ -44,6 +49,55 @@ export function TextoPrazo({ prazo }) {
     : prazo.situacao === 'Vai atrasar' ? `Vai atrasar${d}`
     : prazo.concluido ? 'Terminou no prazo' : 'No prazo'
   return <span className={`tag ${COR_PRAZO[prazo.situacao]}`}>{txt}</span>
+}
+
+// Para o cliente e a arquiteta: por etapa, o planejado (as datas da sócia; sem elas, a previsão)
+// e o realizado (começou no primeiro diário aprovado com lançamento; terminou quando chegou a 100%,
+// foi marcada "Etapa concluída" ou a sócia deu a data), com a situação do prazo.
+function DatasSoLeitura({ dados, perfil }) {
+  const { obra, servicos, execucoes } = dados
+  const c = calcularCascata({ servicos, execucoes, obra, hoje: HOJE, contam: statusQueContam(perfil) })
+  const frentes = []
+  for (const l of c.linhas) {
+    let f = frentes.find((x) => x.frente === l.frente)
+    if (!f) { f = { frente: l.frente, itens: [] }; frentes.push(f) }
+    f.itens.push(l)
+  }
+  const data = (d) => (d ? ddmm(d) : '—')
+  return (
+    <>
+      <div className="page-title">
+        <span className="label">Datas das etapas</span>
+        <h1>Planejado e realizado</h1>
+        <p>Entrega prevista para {ddmm(c.previsaoEntrega)}{c.previsaoEntrega !== obra.data_entrega ? ` (contratada para ${ddmm(obra.data_entrega)})` : ''}. O realizado sai dos diários aprovados.</p>
+      </div>
+      {frentes.map((f) => (
+        <div key={f.frente} className="section">
+          <div className="section-head"><span className="label">{f.frente || 'Sem frente'}</span></div>
+          {f.itens.map((l) => {
+            const planejado = l.termino_planejado ? [l.inicio_planejado, l.termino_planejado] : null
+            return (
+              <div key={l.id} className="panel etapa-datas">
+                <div className="etapa-datas-topo">
+                  <b>{l.nome}</b>
+                  {l.prazo?.situacao !== 'Sem data' ? <TextoPrazo prazo={l.prazo} /> : <span className={`tag ${l.concluido ? 'green' : 'gray'}`}>{l.concluido ? 'Concluída' : l.inicioReal ? `${Math.round(l.pct * 100)}% feito` : 'Não começou'}</span>}
+                </div>
+                <div className="etapa-leitura">
+                  <span className="label">{planejado ? 'Planejado' : 'Previsto'}</span>
+                  <span className="num">{data(planejado ? planejado[0] : l.inicio)} a {data(planejado ? planejado[1] : l.termino)}</span>
+                  <span className="label">Realizado</span>
+                  <span className="num">
+                    {!l.inicioReal ? 'ainda não começou' : l.terminoReal ? `${data(l.inicioReal)} a ${data(l.terminoReal)}` : `desde ${data(l.inicioReal)}, em andamento (${Math.round(l.pct * 100)}%)`}
+                  </span>
+                  {!l.concluido && planejado && (<><span className="label">Previsão atual</span><span className="num">{data(l.inicio)} a {data(l.termino)}</span></>)}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      ))}
+    </>
+  )
 }
 
 // A tabela prática: uma linha por etapa, três datas. "Preencher com o automático" põe nas etapas
@@ -173,14 +227,14 @@ function DatasDasEtapas({ dados, onSalvo }) {
 const num = (iso) => { const [a, m, d] = iso.split('-').map(Number); return Date.UTC(a, m - 1, d) / 864e5 }
 const iso = (n) => new Date(n * 864e5).toISOString().slice(0, 10)
 
-function Gantt({ dados, goto }) {
+function Gantt({ dados, goto, socio = true, perfil = 'socio' }) {
   const { obra, servicos, execucoes, contratados } = dados
   const [dw, setDw] = useState(20)
   const [sel, setSel] = useState(null)
   const rolagem = useRef(null)
 
   const temServicos = servicos.length > 0
-  const c = temServicos ? calcularCascata({ servicos, execucoes, obra, hoje: HOJE, contam: statusQueContam('socio') }) : null
+  const c = temServicos ? calcularCascata({ servicos, execucoes, obra, hoje: HOJE, contam: statusQueContam(perfil) }) : null
 
   const inicio = (() => { const n = num(obra.data_inicio); const sem = new Date(n * 864e5).getUTCDay(); return n - ((sem + 6) % 7) })()
   const fimDatas = c ? [c.previsaoEntrega, obra.data_entrega] : [obra.data_entrega]
@@ -196,8 +250,8 @@ function Gantt({ dados, goto }) {
 
   if (!temServicos) {
     return <Vazio icone="crono" titulo="Esta obra ainda não tem cronograma"
-      texto="Cadastre as frentes e os serviços desta obra, com a duração e de quem cada um depende."
-      botao="Cadastrar o primeiro serviço" onBotao={() => goto('editarServico')} />
+      texto={socio ? 'Cadastre as frentes e os serviços desta obra, com a duração e de quem cada um depende.' : 'O cronograma aparece aqui assim que a engenharia montar.'}
+      botao={socio ? 'Cadastrar o primeiro serviço' : null} onBotao={() => goto('editarServico')} />
   }
 
   const nome = (id) => contratados.find((f) => f.id === id)?.nome ?? '—'
@@ -232,7 +286,7 @@ function Gantt({ dados, goto }) {
             <button aria-pressed={dw === 11} onClick={() => setDw(11)}>Compacto</button>
             <button aria-pressed={dw === 20} onClick={() => setDw(20)}>Detalhado</button>
           </div>
-          <button className="btn btn-primary" onClick={() => goto('editarServico')}>+ Novo serviço</button>
+          {socio && <button className="btn btn-primary" onClick={() => goto('editarServico')}>+ Novo serviço</button>}
         </div>
         <div className="gantt-legenda">
           <span><i className="lg lg-done"></i>Concluído</span>
@@ -302,7 +356,7 @@ function Gantt({ dados, goto }) {
               {s.termino_planejado && <span className="label">Planejado: {s.inicio_planejado ? ddmm(s.inicio_planejado) : '—'} a {ddmm(s.termino_planejado)}</span>}
               <TextoPrazo prazo={s.prazo} />
               <span className="label">Depende de: {s.deps.length ? s.deps.map((d) => c.linhas.find((x) => x.id === d)?.nome).join(', ') : 'ninguém (primeiro da cadeia)'}</span>
-              <button className="btn" onClick={() => goto('editarServico', { id: s.id })}>Editar serviço</button>
+              {socio && <button className="btn" onClick={() => goto('editarServico', { id: s.id })}>Editar serviço</button>}
             </>
           ) : (
             <>

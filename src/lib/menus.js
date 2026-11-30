@@ -6,6 +6,8 @@ export const PERFIS = {
   socio: { rotulo: 'Sócio', inicio: 'inicio' },
   auxiliar: { rotulo: 'Auxiliar', inicio: 'hoje' },
   cliente: { rotulo: 'Cliente', inicio: 'inicio' },
+  // Arquiteta do projeto (30/11/2026): acompanha a obra sem ver dinheiro nenhum.
+  arquiteta: { rotulo: 'Arquiteta', inicio: 'inicio' },
 }
 
 export const TELAS = {
@@ -54,7 +56,14 @@ export const MENUS = {
     // previsto × executado em Evolução, sem custo (quadro, 24/11/2026).
     // Tela inicial = o Dashboard da obra dele (28/11/2026), no lugar do antigo Avanço.
     barra: ['inicio', 'pagamentos', 'diario', 'fotos'],
-    mais: ['evolucao', 'orcamento', 'cotacoes', 'perfil'],
+    // Cronograma só ver (30/11/2026): datas planejadas e realizadas de cada etapa.
+    mais: ['cronograma', 'evolucao', 'orcamento', 'cotacoes', 'perfil'],
+  },
+  arquiteta: {
+    // Só acompanhamento (30/11/2026): cronograma (só ver), diários aprovados e fotos. Nada de
+    // valores: no banco ela não lê medições, orçamento, valores, compras nem custos.
+    barra: ['inicio', 'cronograma', 'diario', 'fotos'],
+    mais: ['perfil'],
   },
 }
 
@@ -62,7 +71,11 @@ export const MENUS = {
 export const TELAS_COM_DINHEIRO = ['medicoes', 'orcamento', 'pagamentos', 'receber', 'faturamento', 'cotacoes', 'financeiro', 'evolucao']
 
 // Telas que mostram custo interno, dados da equipe ou juntam obras. Só sócio.
-export const TELAS_SO_SOCIO = ['receber', 'faturamento', 'gestao', 'tarefas', 'servicos', 'contratados', 'financeiro', 'cronograma', 'planejamento', 'medicoes', 'obras', 'usuarios']
+// O Cronograma saiu daqui em 30/11/2026: a arquiteta vê (só ver). Editar serviço continua só sócio.
+export const TELAS_SO_SOCIO = ['receber', 'faturamento', 'gestao', 'tarefas', 'servicos', 'contratados', 'financeiro', 'planejamento', 'medicoes', 'obras', 'usuarios']
+
+// Subtelas que só o sócio abre, mesmo quem vê a tela de onde elas saem.
+const SUBTELAS_SO_SOCIO = ['editarServico']
 
 // Telas que não estão no menu, abertas a partir de outra. Herdam a permissão de quem as abre.
 export const SUBTELAS = {
@@ -96,6 +109,7 @@ export function podeAbrir(perfil, tela, bloqueadas = []) {
   const m = menuDoUsuario(perfil, bloqueadas)
   if (!MENUS[perfil]) return false
   if (tela === 'mais') return m.mais.length > 0
+  if (SUBTELAS_SO_SOCIO.includes(tela) && perfil !== 'socio') return false
   if (SUBTELAS[tela]) return SUBTELAS[tela].some((pai) => podeAbrir(perfil, pai, bloqueadas))
   return m.barra.includes(tela) || m.mais.includes(tela)
 }

@@ -7,7 +7,8 @@ import { cpfValido, loginParaEmail } from './cpf.js'
 export const TIPOS_ACESSO = ['construtor', 'cliente']
 
 // Quem entra por qual porta.
-const PORTA_DO_PERFIL = { socio: 'construtor', auxiliar: 'construtor', cliente: 'cliente' }
+// A arquiteta do projeto entra pela porta do cliente (30/11/2026).
+const PORTA_DO_PERFIL = { socio: 'construtor', auxiliar: 'construtor', cliente: 'cliente', arquiteta: 'cliente' }
 
 const emailValido = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e ?? '').trim())
 

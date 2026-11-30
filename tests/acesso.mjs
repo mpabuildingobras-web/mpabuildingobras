@@ -23,6 +23,8 @@ const entra = (email, porta, s = senha) => conferirLogin({ email, senha: s, port
 conferir('sócia entra pela porta da equipe', entra('ana@exemplo.com', 'construtor').perfil, 'socio')
 conferir('auxiliar entra pela porta da equipe', entra('rita@exemplo.com', 'construtor').perfil, 'auxiliar')
 conferir('cliente entra pelo portal do cliente', entra('52998224725', 'cliente').perfil, 'cliente')
+conferir('arquiteta entra pelo portal do cliente', entra('39053344705', 'cliente').perfil, 'arquiteta')
+conferir('arquiteta não entra pela porta da equipe', entra('39053344705', 'construtor').ok ?? !!entra('39053344705', 'construtor').perfil, false)
 conferir('cliente NÃO entra pela porta da equipe', entra('529.982.247-25', 'construtor').ok, false)
 conferir('sócia NÃO entra pelo portal do cliente', entra('ana@exemplo.com', 'cliente').ok, false)
 conferir('senha errada não entra', entra('ana@exemplo.com', 'construtor', 'errada').ok, false)

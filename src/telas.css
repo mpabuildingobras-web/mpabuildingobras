@@ -1231,3 +1231,4 @@ label.foto-add.ocupado { opacity: .6; cursor: progress; }
 .cot-loja-total { font-size: 20px; font-weight: 700; }
 .cot-loja-acoes { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 @media (max-width: 640px) { .cot-tabela .cot-item { min-width: 120px; } .cot-tabela { font-size: 13px; } }
+.etapa-leitura { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; align-items: baseline; }

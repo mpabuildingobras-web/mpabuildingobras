@@ -19,7 +19,7 @@ export default function Entrada({ onEntrar }) {
         </Cartao>
       )}
       {porta === 'cliente' && (
-        <Cartao topo="Portal do cliente" voltar={() => setPorta(null)} dica="529.982.247-25 (cliente)">
+        <Cartao topo="Portal do cliente e da arquiteta" voltar={() => setPorta(null)} dica="529.982.247-25 (cliente) · 390.533.447-05 (arquiteta)">
           <FormLogin porta="cliente" onEntrar={onEntrar} titulo="Acompanhe a sua obra" />
         </Cartao>
       )}
@@ -32,7 +32,7 @@ function Escolha({ onEscolher }) {
     <div className="acesso-escolha">
       <p>Por favor,<br />selecione o tipo de acesso</p>
       <button className="acesso-btn secundario" onClick={() => onEscolher('construtor')}>Acessar como construtor</button>
-      <button className="acesso-btn principal" onClick={() => onEscolher('cliente')}>Acessar como cliente</button>
+      <button className="acesso-btn principal" onClick={() => onEscolher('cliente')}>Acessar como cliente ou arquiteta</button>
     </div>
   )
 }

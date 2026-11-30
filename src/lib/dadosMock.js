@@ -77,7 +77,8 @@ export function listarServicos() {
   return resposta(daObra(mock.servicos))
 }
 
-const diariosVisiveis = () => daObra(mock.diarios).filter((d) => !ehCliente() || d.status === STATUS_DIARIO.aprovado)
+// Cliente e arquiteta só veem diário aprovado.
+const diariosVisiveis = () => daObra(mock.diarios).filter((d) => (!ehCliente() && perfilAtual !== 'arquiteta') || d.status === STATUS_DIARIO.aprovado)
 
 export function listarDiarios() {
   const lista = diariosVisiveis().map((d) => ({

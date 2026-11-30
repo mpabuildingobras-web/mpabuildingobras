@@ -54,7 +54,7 @@ export function pessoasDoDia(equipe, antes) {
 export const pessoaNoDiario = (contratadoId, contratado, atividade, perfil) => ({
   id: contratadoId,
   nome: contratado?.nome ?? contratadoId,
-  funcao: perfil === 'cliente' ? '' : (contratado?.funcao ?? ''),
+  funcao: perfil === 'cliente' || perfil === 'arquiteta' ? '' : (contratado?.funcao ?? ''),
   atividade: atividade ?? '',
 })
 

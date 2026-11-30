@@ -38,5 +38,16 @@ conferir('auxiliar NÃO abre o detalhe de medição', podeAbrir('auxiliar', 'med
 conferir('cliente abre o detalhe de medição (pelos Pagamentos)', podeAbrir('cliente', 'medicao'), true)
 conferir('perfil desconhecido não abre nada', podeAbrir('pendente', 'painel'), false)
 
+// Arquiteta do projeto (30/11/2026): acompanha a obra sem ver dinheiro e sem editar nada.
+conferir('arquiteta não abre nenhuma tela com dinheiro', telasDe('arquiteta').filter((t) => TELAS_COM_DINHEIRO.includes(t)), [])
+conferir('arquiteta não abre tela só de sócio', telasDe('arquiteta').filter((t) => TELAS_SO_SOCIO.includes(t)), [])
+conferir('arquiteta vê cronograma, diário e fotos', ['cronograma', 'diario', 'fotos'].every((t) => podeAbrir('arquiteta', t)), true)
+conferir('arquiteta abre o diário do dia', podeAbrir('arquiteta', 'diarioDia'), true)
+conferir('arquiteta NÃO edita serviço do cronograma', podeAbrir('arquiteta', 'editarServico'), false)
+conferir('arquiteta NÃO abre medição', podeAbrir('arquiteta', 'medicao'), false)
+conferir('sócio continua editando serviço', podeAbrir('socio', 'editarServico'), true)
+conferir('cliente vê o cronograma (só ver)', podeAbrir('cliente', 'cronograma'), true)
+conferir('cliente NÃO edita serviço do cronograma', podeAbrir('cliente', 'editarServico'), false)
+
 console.log(`${ok}/${tot} — menus`)
 process.exit(ok === tot ? 0 : 1)

@@ -1,8 +1,8 @@
 // Cadastro de quem entra no app e o que cada um acessa. Só sócios.
 // Acesso novo nasce com nome, CPF e senha provisória (28/11/2026): a pessoa entra com o CPF.
 import { cpfDoEmail, cpfValido, soDigitos } from './cpf.js'
-export const ROLES = ['socio', 'auxiliar', 'cliente']
-export const ROTULO_ROLE = { socio: 'Sócio', auxiliar: 'Auxiliar', cliente: 'Cliente', pendente: 'Aguardando liberação' }
+export const ROLES = ['socio', 'auxiliar', 'cliente', 'arquiteta']
+export const ROTULO_ROLE = { socio: 'Sócio', auxiliar: 'Auxiliar', cliente: 'Cliente', arquiteta: 'Arquiteta', pendente: 'Aguardando liberação' }
 
 export const SENHA_MINIMA = 8
 

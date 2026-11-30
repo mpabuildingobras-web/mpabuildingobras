@@ -8,7 +8,7 @@ import { carregarResumoOrcamento } from './orcamento'
 
 // Tela inicial (Dashboard). Sócio: todas as obras. Cliente: só a obra dele, só o aprovado.
 export function Inicio(props) {
-  return props.perfil === 'cliente' ? <InicioCliente {...props} /> : <InicioSocio {...props} />
+  return props.perfil === 'cliente' || props.perfil === 'arquiteta' ? <InicioCliente {...props} /> : <InicioSocio {...props} />
 }
 
 const primeiroNome = (nome) => String(nome ?? '').trim().split(/\s+/)[0] || ''
@@ -152,8 +152,14 @@ function InicioSocio({ usuario, goto }) {
 }
 
 // ---------- Cliente ----------
-async function carregarCliente() {
-  const [r, c, dl, f, m] = await Promise.all([carregarResumoOrcamento('cliente'), carregarCronograma(), listarDiarios(), listarFotos(), listarMedicoes()])
+// A arquiteta (30/11/2026) vê o mesmo retrato, sem orçamento e sem pagamento: nem pede esses dados.
+const VAZIO_OK = Promise.resolve({ data: null, erro: null })
+async function carregarCliente(perfil) {
+  const arquiteta = perfil === 'arquiteta'
+  const [r, c, dl, f, m] = await Promise.all([
+    arquiteta ? VAZIO_OK : carregarResumoOrcamento('cliente'), carregarCronograma(), listarDiarios(), listarFotos(),
+    arquiteta ? Promise.resolve({ data: [], erro: null }) : listarMedicoes(),
+  ])
   const erro = r.erro ?? c.erro ?? dl.erro ?? f.erro ?? m.erro
   if (erro) return { data: null, erro }
   const { obra, servicos, execucoes } = c.data
@@ -161,7 +167,7 @@ async function carregarCliente() {
   return {
     data: {
       obra,
-      resumo: r.data.resumo ?? null,
+      resumo: r.data?.resumo ?? null,
       obraResumo: resumirObra({ obra, servicos, execucoes, diarios: dl.data }, HOJE, 'cliente'),
       fotos: f.data,
       // A próxima conta a pagar (medição fechada e ainda não paga), a que vence primeiro.
@@ -171,8 +177,8 @@ async function carregarCliente() {
   }
 }
 
-function InicioCliente({ usuario, goto }) {
-  const estado = useCarregar(carregarCliente)
+function InicioCliente({ usuario, goto, perfil }) {
+  const estado = useCarregar(() => carregarCliente(perfil))
   const d = estado.data
   const o = d?.obraResumo
   const atras = o && o.diferenca <= -1

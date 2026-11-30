@@ -4,7 +4,7 @@ import {
   HOJE, aprovarDiario, buscarDiario, buscarDiarioDoDia, carregarCronograma, devolverDiario,
   enviarDiario, enviarFoto, excluirDiario, excluirFoto, listarContratados, listarDiarios, salvarDiario,
 } from '../lib/dados'
-import { calcularCascata, statusQueContam } from '../lib/cronograma'
+import { calcularCascata, soAcompanha, statusQueContam } from '../lib/cronograma'
 import { ACOES_DIARIO, STATUS_DIARIO, acoesDoDiario, botoesDePercentual, obraAceitaDiario, pedeAcao } from '../lib/diario'
 import { corDoStatusDiario, dataBR, numeroBR, qtd } from '../lib/formato'
 import { faltaDoServico } from '../lib/lancamentos'
@@ -34,8 +34,8 @@ export function DiarioLista({ perfil, usuario, goto }) {
       </Titulo>
       <Carregando estado={estado}>
         {lista.length === 0 ? (
-          <Vazio icone="diario" titulo={perfil === 'cliente' ? 'Nenhum diário aprovado ainda' : 'Nenhum diário lançado ainda'}
-            texto={perfil === 'cliente' ? 'Assim que a equipe registrar o dia e a engenheira aprovar, ele aparece aqui.' : 'Lance o de hoje: equipe, o que foi feito e as fotos.'}
+          <Vazio icone="diario" titulo={soAcompanha(perfil) ? 'Nenhum diário aprovado ainda' : 'Nenhum diário lançado ainda'}
+            texto={soAcompanha(perfil) ? 'Assim que a equipe registrar o dia e a engenheira aprovar, ele aparece aqui.' : 'Lance o de hoje: equipe, o que foi feito e as fotos.'}
             botao={podeLancar ? 'Lançar o de hoje' : null} onBotao={() => goto('diarioDia', { data: HOJE })} />
         ) : (
           <div className="section">
@@ -102,7 +102,7 @@ function Formulario({ perfil, dados, data, goto, recarregar }) {
   const [motivo, setMotivo] = useState('')
   const [mostrarOutros, setMostrarOutros] = useState(false)
 
-  if (perfil === 'cliente' && !diario) {
+  if (soAcompanha(perfil) && !diario) {
     return <Vazio icone="diario" titulo="Diário ainda não aprovado" texto="Este dia ainda não foi aprovado pela engenheira." />
   }
 

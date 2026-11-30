@@ -36,6 +36,7 @@ export const membros = [
   { obra_id: OBRA_AP302, usuario_id: 'u3', papel: 'auxiliar' },
   { obra_id: OBRA_CJF, usuario_id: 'u3', papel: 'auxiliar' },
   { obra_id: OBRA_AP302, usuario_id: 'u4', papel: 'cliente' },
+  { obra_id: OBRA_AP302, usuario_id: 'u7', papel: 'arquiteta' },
 ]
 
 // Senha de teste (só do ambiente de exemplo; some na Etapa 7, quando o login vira Supabase).
@@ -44,6 +45,7 @@ export const usuarios = [
   { id: 'u2', nome: 'Bruno Exemplo', email: 'bruno@exemplo.com', role: 'socio', perfil: 'socio', situacao: 'ativo', telas_bloqueadas: [], senha_teste: 'obra1234' },
   { id: 'u3', nome: 'Rita Auxiliar', email: 'rita@exemplo.com', role: 'auxiliar', perfil: 'auxiliar', situacao: 'ativo', telas_bloqueadas: [], senha_teste: 'obra1234' },
   { id: 'u4', nome: 'Cláudia Cliente', email: '52998224725@cpf.mpabuilding.com.br', role: 'cliente', perfil: 'cliente', situacao: 'ativo', telas_bloqueadas: [], senha_teste: 'obra1234' },
+  { id: 'u7', nome: 'Beatriz Arquiteta', email: '39053344705@cpf.mpabuilding.com.br', role: 'arquiteta', perfil: 'arquiteta', situacao: 'ativo', telas_bloqueadas: [], senha_teste: 'obra1234' },
   { id: 'u5', nome: 'Novo Usuário', email: 'novo@exemplo.com', role: 'pendente', perfil: null, situacao: 'pendente', telas_bloqueadas: [], senha_teste: 'obra1234' },
 ]
 

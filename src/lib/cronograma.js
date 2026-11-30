@@ -258,9 +258,12 @@ function proximoUtilAntes(iso) {
 // Só serviço Normal entra na cadeia; o item percentual (Gestão de obra) acompanha os outros.
 export const servicosDaCadeia = (servicos) => servicos.filter((s) => s.tipo === 'Normal')
 
-// Quais diários contam para quem está vendo: o cliente só vê o aprovado.
+// Quem só acompanha a obra (cliente e arquiteta) vê só o diário aprovado.
+export const soAcompanha = (perfil) => perfil === 'cliente' || perfil === 'arquiteta'
+
+// Quais diários contam para quem está vendo: quem só acompanha conta só o aprovado.
 export const statusQueContam = (perfil) =>
-  (perfil === 'cliente' ? [STATUS_DIARIO.aprovado] : [STATUS_DIARIO.enviado, STATUS_DIARIO.aprovado])
+  (soAcompanha(perfil) ? [STATUS_DIARIO.aprovado] : [STATUS_DIARIO.enviado, STATUS_DIARIO.aprovado])
 
 // Ordem do Painel do dia: menor folga primeiro; empate, a data-limite mais cedo.
 export function ordenarPorAtraso(linhas) {
