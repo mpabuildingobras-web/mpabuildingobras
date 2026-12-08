@@ -205,7 +205,7 @@ function InicioSocio({ usuario, goto }) {
                   <ul>
                     {d.atencao.slice(0, 8).map((a, i) => (
                       <li key={i}>
-                        <button onClick={() => abrir(a.obra.id, a.tipo === 'diario' ? 'diario' : a.tipo === 'tarefa' ? 'tarefas' : 'cronograma')}>
+                        <button onClick={() => abrir(a.obra.id, a.tipo === 'diario' ? 'diario' : 'cronograma')}>
                           <span className={`dash-ponto ${a.cor}`}></span>
                           <span className="dash-aviso">
                             <b>{a.titulo}</b>

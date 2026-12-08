@@ -71,7 +71,7 @@ const d = montarDashboard([
 conferir('obra concluída sai do Início', d.obras.map((o) => o.codigo), ['T1'])
 conferir('pessoas na obra hoje somadas', d.totais.efetivoHoje, 4)
 conferir('diário para aprovar entra na atenção', d.atencao.some((a) => a.tipo === 'diario'), true)
-conferir('tarefa atrasada entra na atenção', d.atencao.some((a) => a.tipo === 'tarefa'), true)
+conferir('tarefa atrasada não entra mais na atenção (aba Tarefas saiu em 08/12/2026)', d.atencao.some((a) => a.tipo === 'tarefa'), false)
 conferir('sem obra: tudo zerado, sem erro', montarDashboard([], '2026-03-09').totais.realizadoMedio, 0)
 
 // ---------- Saudação ----------

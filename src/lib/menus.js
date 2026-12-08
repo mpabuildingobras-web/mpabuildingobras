@@ -44,8 +44,9 @@ export const MENUS = {
   socio: {
     // Dashboard geral na tela inicial; Gestão de Obras e Planejamento saíram do menu (pedido da sócia
     // em 28/11/2026; o código continua no projeto). O Financeiro voltou no mesmo dia como "Custos da obra".
-    barra: ['inicio', 'diario', 'cronograma', 'tarefas'],
-    mais: ['painel', 'receber', 'medicoes', 'evolucao', 'orcamento', 'servicos', 'contratados', 'cotacoes', 'financeiro', 'faturamento', 'fotos', 'obras', 'usuarios', 'perfil'],
+    // Tarefas saiu do app em 08/12/2026 (pedido da sócia; o código continua no projeto). Medições no lugar.
+    barra: ['inicio', 'diario', 'cronograma', 'medicoes'],
+    mais: ['painel', 'receber', 'evolucao', 'orcamento', 'servicos', 'contratados', 'cotacoes', 'financeiro', 'faturamento', 'fotos', 'obras', 'usuarios', 'perfil'],
   },
   auxiliar: {
     barra: ['hoje', 'meusDiarios', 'perfil'],

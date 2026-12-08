@@ -49,5 +49,7 @@ conferir('sócio continua editando serviço', podeAbrir('socio', 'editarServico'
 conferir('cliente vê o cronograma (só ver)', podeAbrir('cliente', 'cronograma'), true)
 conferir('cliente NÃO edita serviço do cronograma', podeAbrir('cliente', 'editarServico'), false)
 
+conferir('Tarefas saiu do menu de todos (08/12/2026)', Object.keys(MENUS).some((p) => telasDe(p).includes('tarefas')), false)
+
 console.log(`${ok}/${tot} — menus`)
 process.exit(ok === tot ? 0 : 1)

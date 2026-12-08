@@ -84,7 +84,7 @@ export function montarDashboard(base, hoje) {
       atencao.push({ tipo: 'servico', cor: 'red', obra: o, titulo: `${s.nome} atrasado`, detalhe: s.comecou ? `${s.diasAtraso} dia${s.diasAtraso === 1 ? '' : 's'} além do limite` : 'Já devia ter começado' })
     }
     if (o.diariosParaAprovar) atencao.push({ tipo: 'diario', cor: 'amber', obra: o, titulo: `${o.diariosParaAprovar} diário${o.diariosParaAprovar > 1 ? 's' : ''} para aprovar` })
-    if (o.tarefasAtrasadas) atencao.push({ tipo: 'tarefa', cor: 'amber', obra: o, titulo: `${o.tarefasAtrasadas} tarefa${o.tarefasAtrasadas > 1 ? 's' : ''} atrasada${o.tarefasAtrasadas > 1 ? 's' : ''}` })
+    // Tarefas atrasadas saíram da atenção em 08/12/2026: a aba Tarefas saiu do app.
   }
 
   return {

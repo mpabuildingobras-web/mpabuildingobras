@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Carregando, Vazio, useAviso, useCarregar, useOcupado } from '../components'
 import { HOJE, carregarCronograma, listarContratados, salvarDatasDoCronograma } from '../lib/dados'
 import { calcularCascata, datasAutomaticas, prazoDaEtapa, problemaNasDatas, statusQueContam } from '../lib/cronograma'
@@ -279,7 +279,7 @@ export function montarRegua({ obra, linhas, previsaoEntrega }) {
     meses.push({ key: t, left: x(t), width: `${((prox - d) / total) * 100}%`, txt: `${MESES[m - 1]}${m === 1 || d === ini ? ` ${String(a).slice(2)}` : ''}` })
     d = prox
   }
-  return { x, larg, meses, hojeDentro: num(HOJE) >= ini && num(HOJE) < fim }
+  return { x, larg, meses, ini, fim, hojeDentro: num(HOJE) >= ini && num(HOJE) < fim }
 }
 
 // Barras de uma etapa: planejado (claro), realizado (preto), atraso (vermelho), falta (tracejado).
@@ -357,6 +357,159 @@ export function LegendaCronograma() {
   )
 }
 
+// ---------- Tabela com gráfico (08/12/2026) ----------
+// No modelo que a sócia mandou: à esquerda a tabela (serviço, início, término, duração e %),
+// à direita as barras no tempo. As frentes agrupam os serviços e abrem/fecham. A barra de cada
+// serviço vai do início ao término planejados (sem datas da sócia, a previsão da cadeia) e se
+// enche com o avanço: verde no prazo, vermelha quando atrasou. A linha fina embaixo é o que de
+// fato aconteceu / a previsão atual, quando foge do planejado. A linha tracejada vermelha é hoje.
+const PX_DIA = { meses: 5, semanas: 18 }
+const dataIni = (l) => l.inicio_planejado ?? l.inicio
+const dataFim = (l) => l.termino_planejado ?? l.termino
+const menorData = (v) => v.filter(Boolean).reduce((a, b) => (a < b ? a : b), '9999-12-31')
+const maiorData = (v) => v.filter(Boolean).reduce((a, b) => (a > b ? a : b), '0000-01-01')
+const pctTexto = (p) => `${Math.round(p * 100)}%`
+
+function TabelaGantt({ linhas, regua, sel, onEscolher, novo }) {
+  const [zoom, setZoom] = useState('meses')
+  const [fechadas, setFechadas] = useState([])
+  const rolo = useRef(null)
+  const px = PX_DIA[zoom]
+  const largura = (regua.fim - regua.ini) * px
+  const esq = (d) => (num(d) - regua.ini) * px
+  const larg = (a, b) => Math.max(px, (num(b) - num(a) + 1) * px)
+
+  // Abre mostrando hoje (um pouco à direita da coluna do serviço).
+  useEffect(() => {
+    if (rolo.current) rolo.current.scrollLeft = Math.max(0, (num(HOJE) - regua.ini) * px - 120)
+  }, [zoom, px, regua.ini])
+
+  const frentes = []
+  for (const l of linhas) {
+    let f = frentes.find((y) => y.frente === l.frente)
+    if (!f) { f = { frente: l.frente, linhas: [] }; frentes.push(f) }
+    f.linhas.push(l)
+  }
+  for (const f of frentes) {
+    const peso = f.linhas.reduce((t, l) => t + (l.duracao || 1), 0)
+    f.pct = f.linhas.reduce((t, l) => t + l.pct * (l.duracao || 1), 0) / (peso || 1)
+    f.inicio = menorData(f.linhas.map(dataIni))
+    f.termino = maiorData(f.linhas.map(dataFim))
+    f.duracao = f.linhas.reduce((t, l) => t + (l.duracao || 0), 0)
+    f.atrasada = f.linhas.some(atrasou)
+  }
+  const agrupar = frentes.length > 1 || (frentes[0] && frentes[0].frente)
+  const alternar = (k) => setFechadas((v) => (v.includes(k) ? v.filter((x) => x !== k) : [...v, k]))
+
+  // Semanas: uma marca em cada segunda-feira.
+  const semanas = []
+  if (zoom === 'semanas') {
+    for (let d = regua.ini; d < regua.fim; d++) if (new Date(d * 864e5).getUTCDay() === 1) semanas.push(iso(d))
+  }
+  const grade = (
+    <>
+      {regua.meses.map((m) => <i key={m.key} className="tg-div" style={{ left: esq(m.key) }} />)}
+      {regua.hojeDentro && <i className="tg-hoje" style={{ left: esq(HOJE) }} />}
+    </>
+  )
+
+  const barraServico = (l) => {
+    const de = dataIni(l)
+    const ate = dataFim(l)
+    const cor = atrasou(l) ? 'red' : 'green'
+    const out = [
+      <i key="b" className={`tg-bar ${cor}`} style={{ left: esq(de), width: larg(de, ate) }}>
+        <i className="tg-fill" style={{ width: `${Math.min(1, l.pct) * 100}%` }} />
+      </i>,
+      <span key="p" className="tg-pct" style={{ left: esq(ate) + px + 6 }}>{pctTexto(l.pct)}</span>,
+    ]
+    // O que aconteceu / a previsão atual, quando foge do planejado.
+    const realDe = l.inicioReal ?? l.inicio
+    const realAte = l.terminoReal ?? l.termino
+    if (l.inicio_planejado && (realDe !== de || realAte !== ate)) {
+      out.push(<i key="r" className={`tg-real${atrasou(l) ? ' red' : ''}`} style={{ left: esq(realDe), width: larg(realDe, realAte) }} />)
+    }
+    return out
+  }
+
+  return (
+    <>
+      <div className="tg-barra">
+        <div className="seg seg-2 tg-zoom" aria-label="Escala">
+          <button aria-pressed={zoom === 'meses'} onClick={() => setZoom('meses')}>Meses</button>
+          <button aria-pressed={zoom === 'semanas'} onClick={() => setZoom('semanas')}>Semanas</button>
+        </div>
+        {agrupar && (
+          <button className="btn" onClick={() => setFechadas(fechadas.length ? [] : frentes.map((f) => f.frente ?? '-'))}>
+            {fechadas.length ? 'Abrir todas as frentes' : 'Fechar todas as frentes'}
+          </button>
+        )}
+        {novo && <button className="btn btn-primary" onClick={novo}>+ Novo serviço</button>}
+      </div>
+      <div className="tg-legenda">
+        <span><i className="tg-lg green"><i /></i>No prazo (cheio = avanço)</span>
+        <span><i className="tg-lg red"><i /></i>Atrasado</span>
+        <span><i className="tg-lg tg-lg-real" />Realizado / previsão atual</span>
+        <span><i className="tg-lg tg-lg-hoje" />Hoje</span>
+      </div>
+      <div className="panel tg-caixa">
+        <div className="tg-rolo" ref={rolo}>
+          <div className="tg" style={{ '--tg-w': `${largura}px` }}>
+            <div className="tg-l tg-cab">
+              <span className="tg-c tg-nome">Serviço</span>
+              <span className="tg-c">Início</span>
+              <span className="tg-c">Término</span>
+              <span className="tg-c tg-n">Dur.</span>
+              <span className="tg-c tg-n">%</span>
+              <span className="tg-tempo">
+                {regua.meses.map((m) => <span key={m.key} className="tg-mes" style={{ left: esq(m.key) }}>{m.txt}</span>)}
+                {semanas.map((d) => <span key={d} className="tg-sem" style={{ left: esq(d) }}>{d.slice(8)}</span>)}
+                {regua.hojeDentro && <i className="tg-hoje" style={{ left: esq(HOJE) }} />}
+              </span>
+            </div>
+            {frentes.map((f) => {
+              const k = f.frente ?? '-'
+              const aberta = !fechadas.includes(k)
+              return (
+                <div key={k} role="rowgroup">
+                  {agrupar && (
+                    <button type="button" className="tg-l tg-frente" aria-expanded={aberta} onClick={() => alternar(k)}>
+                      <span className="tg-c tg-nome"><span className={`tg-seta${aberta ? ' aberta' : ''}`} aria-hidden="true">›</span>{f.frente || 'Sem frente'}
+                        <span className="tg-sub num">{ddmm(f.inicio)} a {ddmm(f.termino)} · {pctTexto(f.pct)}</span></span>
+                      <span className="tg-c num">{ddmm(f.inicio)}</span>
+                      <span className="tg-c num">{ddmm(f.termino)}</span>
+                      <span className="tg-c tg-n num">{f.duracao}d</span>
+                      <span className={`tg-c tg-n num${f.atrasada ? ' c-red' : ''}`}>{pctTexto(f.pct)}</span>
+                      <span className="tg-tempo">
+                        {grade}
+                        <i className="tg-resumo" style={{ left: esq(f.inicio), width: larg(f.inicio, f.termino) }} />
+                      </span>
+                    </button>
+                  )}
+                  {aberta && f.linhas.map((l) => (
+                    <button key={l.id} type="button" className={`tg-l tg-serv${sel === l.id ? ' sel' : ''}`} onClick={() => onEscolher(l.id)}
+                      aria-label={`${l.nome}: ${resumoDaEtapa(l)}`}>
+                      <span className="tg-c tg-nome" title={l.nome}>
+                        {atrasou(l) && <i className="tg-ponto" aria-hidden="true" />}{l.nome}
+                        <span className="tg-sub num">{ddmm(dataIni(l))} a {ddmm(dataFim(l))} · {l.duracao}d</span>
+                      </span>
+                      <span className="tg-c num">{ddmm(dataIni(l))}</span>
+                      <span className="tg-c num">{ddmm(dataFim(l))}</span>
+                      <span className="tg-c tg-n num">{l.duracao}d</span>
+                      <span className={`tg-c tg-n num${atrasou(l) ? ' c-red' : l.concluido ? ' c-green' : ''}`}>{pctTexto(l.pct)}</span>
+                      <span className="tg-tempo">{grade}{barraServico(l)}</span>
+                    </button>
+                  ))}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+    </>
+  )
+}
+
 // O cronograma: no topo o resumo da obra (anel com o avanço geral, início, término previsto e
 // situação); embaixo, uma linha por etapa com a barra clara do planejado e, sobre ela, a escura
 // do realizado (o trecho depois do término planejado fica vermelho). O que ainda falta fazer
@@ -403,19 +556,8 @@ function Gantt({ dados, goto, socio = true, perfil = 'socio' }) {
         </div>
       </div>
       <div className="section">
-        <div className="lt-topo">
-          <LegendaCronograma />
-          {socio && <button className="btn btn-primary" onClick={() => goto('editarServico')}>+ Novo serviço</button>}
-        </div>
-        <div className="panel lt">
-          <CabecalhoMeses regua={r} />
-          {frentes.map((f) => (
-            <div key={f.frente ?? '-'}>
-              {frentes.length > 1 && <div className="lt-frente label">{f.frente || 'Sem frente'}</div>}
-              {f.linhas.map((l) => <LinhaEtapa key={l.id} l={l} regua={r} sel={sel === l.id} onClick={() => setSel(l.id)} />)}
-            </div>
-          ))}
-        </div>
+        <TabelaGantt linhas={c.linhas} regua={r} sel={sel} onEscolher={setSel}
+          novo={socio ? () => goto('editarServico') : null} />
         <div className="panel gantt-info">
           {s ? (
             <>

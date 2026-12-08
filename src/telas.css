@@ -1351,3 +1351,93 @@ div.dash-obra:hover { transform: none; box-shadow: var(--sombra-cartao); }
 
 /* Cores do cronograma (30/11/2026, pedido da sócia): realizado em verde, atraso em vermelho. */
 .lt-real { background: var(--green); }
+
+/* ---------- Cronograma em tabela + gráfico (08/12/2026), no modelo enviado pela sócia ---------- */
+.tg-barra { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.tg-zoom { width: auto; }
+.tg-zoom button { padding-left: 16px; padding-right: 16px; }
+.tg-barra .btn-primary { margin-left: auto; }
+.tg-legenda { display: flex; gap: 6px 16px; flex-wrap: wrap; font-size: 13px; color: var(--slate); margin-bottom: 10px; }
+.tg-legenda > span { display: inline-flex; align-items: center; gap: 6px; }
+.tg-lg { position: relative; display: inline-block; width: 22px; height: 10px; border-radius: 3px; overflow: hidden; }
+.tg-lg.green { background: #E3F1E8; border: 1px solid var(--green); }
+.tg-lg.red { background: #FBE3E3; border: 1px solid var(--red); }
+.tg-lg > i { position: absolute; left: 0; top: 0; bottom: 0; width: 55%; }
+.tg-lg.green > i { background: var(--green); }
+.tg-lg.red > i { background: var(--red); }
+.tg-lg-real { height: 3px; border-radius: 2px; background: #9A9A96; }
+.tg-lg-hoje { width: 0; height: 14px; border-radius: 0; border-left: 2px dashed var(--red); }
+
+.tg-caixa { padding: 0; overflow: hidden; }
+.tg-rolo { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.tg { --nome: 280px; --col: 66px; --coln: 52px; min-width: max-content; font-size: 13px; }
+.tg-l {
+  display: flex; align-items: stretch; width: 100%; min-width: max-content; min-height: 36px;
+  padding: 0; border: 0; border-top: 1px solid var(--line-soft); background: var(--white);
+  font: inherit; color: inherit; text-align: left;
+}
+button.tg-l { cursor: pointer; }
+.tg-c { flex: none; width: var(--col); padding: 8px 8px; display: flex; align-items: center; white-space: nowrap; background: inherit; }
+.tg-n { width: var(--coln); justify-content: flex-end; }
+.tg-nome {
+  width: var(--nome); position: sticky; left: 0; z-index: 3; gap: 6px;
+  overflow: hidden; text-overflow: ellipsis; display: block; line-height: 20px;
+  box-shadow: 1px 0 0 var(--line-soft);
+}
+.tg-tempo { position: relative; flex: none; width: var(--tg-w); border-left: 1px solid var(--line-soft); }
+
+.tg-cab { min-height: 40px; background: var(--destaque); border-top: 0; font-size: 12px; font-weight: 700; color: var(--slate); }
+.tg-cab .tg-c { background: var(--destaque); }
+.tg-mes { position: absolute; top: 4px; padding-left: 5px; border-left: 1px solid var(--line); white-space: nowrap; font-weight: 700; color: var(--ink); }
+.tg-sem { position: absolute; bottom: 3px; transform: translateX(-50%); font-weight: 500; font-size: 11px; }
+
+.tg-frente { background: #F6F6F4; font-weight: 700; }
+.tg-frente .tg-c { background: #F6F6F4; }
+.tg-frente:hover, .tg-frente:hover .tg-c { background: #EFEFEC; }
+.tg-seta { display: inline-block; width: 14px; transition: transform .12s ease; color: var(--slate); }
+.tg-seta.aberta { transform: rotate(90deg); }
+.tg-serv .tg-nome { padding-left: 28px; }
+.tg-serv:hover, .tg-serv:hover .tg-c { background: var(--destaque); }
+.tg-serv.sel, .tg-serv.sel .tg-c { background: var(--destaque); }
+.tg-serv.sel .tg-nome { box-shadow: inset 3px 0 0 var(--ink), 1px 0 0 var(--line-soft); }
+.tg-ponto { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--red); margin-right: 6px; vertical-align: middle; }
+
+.tg-div { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line-soft); }
+.tg-hoje { position: absolute; top: 0; bottom: 0; border-left: 2px dashed var(--red); z-index: 2; }
+.tg-resumo { position: absolute; top: 50%; height: 7px; margin-top: -4px; background: var(--ink); border-radius: 1px; }
+.tg-resumo::before, .tg-resumo::after { content: ""; position: absolute; top: 0; border-top: 9px solid var(--ink); }
+.tg-resumo::before { left: 0; border-right: 5px solid transparent; }
+.tg-resumo::after { right: 0; border-left: 5px solid transparent; }
+.tg-bar { position: absolute; top: 50%; height: 14px; margin-top: -9px; border-radius: 3px; overflow: hidden; }
+.tg-bar.green { background: #E3F1E8; border: 1px solid var(--green); }
+.tg-bar.red { background: #FBE3E3; border: 1px solid var(--red); }
+.tg-fill { position: absolute; left: 0; top: 0; bottom: 0; }
+.tg-bar.green .tg-fill { background: var(--green); }
+.tg-bar.red .tg-fill { background: var(--red); }
+.tg-pct { position: absolute; top: 50%; margin-top: -10px; font-size: 11px; color: var(--slate); white-space: nowrap; }
+.tg-real { position: absolute; top: 50%; margin-top: 8px; height: 3px; border-radius: 2px; background: #9A9A96; }
+.tg-real.red { background: var(--red); opacity: .55; }
+
+@media (max-width: 640px) {
+  .tg { --nome: 170px; --col: 58px; --coln: 46px; font-size: 12px; }
+  .tg-barra .btn-primary { margin-left: 0; }
+}
+/* Nome do serviço inteiro (quebra a linha em vez de cortar). */
+.tg-nome { white-space: normal; text-overflow: clip; }
+/* Colunas da tabela fixas ao rolar o gráfico (computador). No celular só o nome fica, com as datas
+   embaixo dele, para o gráfico ter espaço. */
+.tg-sub { display: none; font-size: 11px; font-weight: 500; color: var(--slate); }
+.tg-l > .tg-c { position: sticky; z-index: 3; }
+.tg-l > .tg-c:nth-child(1) { left: 0; box-shadow: none; }
+.tg-l > .tg-c:nth-child(2) { left: var(--nome); }
+.tg-l > .tg-c:nth-child(3) { left: calc(var(--nome) + var(--col)); }
+.tg-l > .tg-c:nth-child(4) { left: calc(var(--nome) + 2 * var(--col)); }
+.tg-l > .tg-c:nth-child(5) { left: calc(var(--nome) + 2 * var(--col) + var(--coln)); box-shadow: 1px 0 0 var(--line); }
+@media (max-width: 900px) {
+  .tg { --nome: 190px; }
+  .tg-l > .tg-c:not(.tg-nome) { display: none; }
+  .tg-l > .tg-c.tg-nome { box-shadow: 1px 0 0 var(--line); }
+  .tg-sub { display: block; margin-top: 2px; }
+  .tg-cab .tg-nome { display: flex; }
+}
+@media (max-width: 640px) { .tg { --nome: 160px; } }
