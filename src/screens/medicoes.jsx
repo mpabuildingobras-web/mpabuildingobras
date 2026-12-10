@@ -99,7 +99,7 @@ export function MedicaoDetalhe({ params, perfil, goto }) {
   const editavel = perfil === 'socio' && (!atual || atual.status === STATUS_MEDICAO.rascunho)
   return editavel
     ? <EditarMedicao key={atual?.id ?? 'nova'} orcamento={d.orcamento} medicoes={d.medicoes} atual={atual} goto={goto} recarregar={estado.recarregar} />
-    : <VerMedicao orcamento={d.orcamento} medicoes={d.medicoes} m={atual} socio={perfil === 'socio'} recarregar={estado.recarregar} />
+    : <VerMedicao orcamento={d.orcamento} medicoes={d.medicoes} m={atual} socio={perfil === 'socio'} recarregar={estado.recarregar} goto={goto} />
 }
 
 function EditarMedicao({ orcamento, medicoes, atual, goto, recarregar }) {
@@ -214,7 +214,7 @@ function EditarMedicao({ orcamento, medicoes, atual, goto, recarregar }) {
   )
 }
 
-function VerMedicao({ orcamento, medicoes, m, socio, recarregar }) {
+function VerMedicao({ orcamento, medicoes, m, socio, recarregar, goto }) {
   const planilha = montarPlanilha(orcamento.itens, medicoes, m)
   const medidos = planilha.linhas.filter((l) => l.estaPct > 0)
   const [data, setData] = useState(HOJE)
@@ -228,6 +228,13 @@ function VerMedicao({ orcamento, medicoes, m, socio, recarregar }) {
     recarregar()
   })
   const vencida = m.status === STATUS_MEDICAO.fechada && m.vencimento < HOJE
+  const ultima = m.numero === Math.max(...medicoes.map((x) => x.numero))
+  const excluir = () => rodar(async () => {
+    if (!window.confirm(`Excluir a Medição ${m.numero}? A porcentagem medida volta para os serviços, e a conta a receber dela sai do Gestão MPA. Não dá para desfazer.`)) return
+    const r = await excluirMedicao(m.id)
+    if (r.erro) { avisar(r.erro); return }
+    goto('medicoes')
+  })
   return (
     <>
       <Titulo rotulo={`Medição ${m.numero} · ${dataBR(m.data)}`} titulo={reais(m.valor_total)}>
@@ -272,6 +279,11 @@ function VerMedicao({ orcamento, medicoes, m, socio, recarregar }) {
       {socio && m.status === STATUS_MEDICAO.paga && (
         <div className="section">
           <button type="button" className="btn" disabled={ocupado} onClick={() => window.confirm('Desfazer o pagamento? A medição volta para "a receber".') && acao(() => desfazerPagamento(m.id), 'Pagamento desfeito.')}>Desfazer pagamento</button>
+        </div>
+      )}
+      {socio && ultima && (
+        <div className="section">
+          <button type="button" className="btn-excluir" disabled={ocupado} onClick={excluir}><Icon nome="lixeira" tamanho={18} />Excluir medição</button>
         </div>
       )}
       {aviso}

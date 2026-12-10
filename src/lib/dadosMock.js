@@ -549,7 +549,9 @@ export const mudarVencimento = (id, v) => (!ehSocio() ? recusa('Só sócio muda 
 export function excluirMedicao(id) {
   if (!ehSocio()) return recusa('Só sócio exclui medição.')
   const m = medicaoDaObra(id)
-  if (!m || m.status !== 'Rascunho') return recusa('Só medição em rascunho se exclui.')
+  if (!m) return recusa('Medição não encontrada.')
+  const ultima = Math.max(...mock.medicoes.filter((x) => x.obra_id === m.obra_id).map((x) => x.numero))
+  if (m.status !== 'Rascunho' && m.numero !== ultima) return recusa('Só a última medição da obra pode ser excluída.')
   mock.medicoes.splice(mock.medicoes.indexOf(m), 1)
   return resposta({ id })
 }

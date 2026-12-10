@@ -1178,11 +1178,13 @@ export const mudarVencimento = escolher(mockApi.mudarVencimento, async (id, venc
   return mudarMedicao(id, 'Fechada', { vencimento })
 })
 
+// Rascunho sempre; fechada ou paga, só a última da obra (o banco confere). Os itens saem junto, e a
+// porcentagem volta para o serviço. No Gestão MPA, a conta a receber dela também sai (gatilho no banco).
 export const excluirMedicao = escolher(mockApi.excluirMedicao, async (id) => {
   if (!ehSocio()) return recusa('Só sócio exclui medição.')
-  const { data, error } = await supabase.from('medicoes').delete().eq('id', id).eq('obra_id', obraAtual).eq('status', 'Rascunho').select('id')
+  const { data, error } = await supabase.from('medicoes').delete().eq('id', id).eq('obra_id', obraAtual).select('id')
   if (error) return falha(error)
-  return data.length ? resposta({ id }) : recusa('Só medição em rascunho se exclui.')
+  return data.length ? resposta({ id }) : recusa('Só a última medição da obra pode ser excluída.')
 })
 
 // Contas a receber: todas as obras do sócio (a de demonstração é tirada em lib/medicoes.js).
