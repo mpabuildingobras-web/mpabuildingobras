@@ -274,6 +274,8 @@ Nota de passagem entre conversas: atualize ou apague esta seção ao retomar.
 
 Só o que o código não conta sozinho: armadilha, porquê de decisão, proibição, comando não óbvio. Nada de árvore de pastas, histórico ou boa prática genérica.
 
+- **Medição conclui serviço (10/12/2026):** ao fechar uma medição, cada serviço dela que somar 100% medido ganha `concluido_em` = data da medição (se ainda não tinha data marcada à mão) e `concluido_por_medicao` = id dela. Excluir a medição desfaz só essas conclusões. Tudo no banco (`privado.medicao_conclui_servicos`, migration `20261210210000`). Excluir medição: só a última da obra, mesmo fechada ou paga (`medicao_e_a_ultima`, migration `20261210190000`).
+
 ## Integração com o Gestão MPA (financeiro, projeto zbetyxrjxblhullxorye) (10/12/2026)
 
 - **O que faz:** medição do app de Obras que fecha vira conta a receber no Gestão MPA ("Medição N – Obra", com valor, vencimento, cliente da obra, centro de custo da obra e categoria "Medição de obra", criados sozinhos se faltarem). Paga num app = recebida no outro, nos dois sentidos; desfazer também. Voltar a rascunho tira a conta a receber (se ainda não recebida). Obra de demonstração não vai.

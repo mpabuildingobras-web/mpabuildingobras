@@ -114,7 +114,8 @@
     "concluido_em",
     "created_at",
     "inicio_planejado",
-    "termino_planejado"
+    "termino_planejado",
+    "concluido_por_medicao"
   ],
   "servicos_dependencias": [
     "id",
