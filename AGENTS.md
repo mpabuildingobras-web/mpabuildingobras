@@ -273,3 +273,11 @@ Nota de passagem entre conversas: atualize ou apague esta seção ao retomar.
 ## O que entra neste arquivo
 
 Só o que o código não conta sozinho: armadilha, porquê de decisão, proibição, comando não óbvio. Nada de árvore de pastas, histórico ou boa prática genérica.
+
+## Integração com o Gestão MPA (financeiro, projeto zbetyxrjxblhullxorye) (10/12/2026)
+
+- **O que faz:** medição do app de Obras que fecha vira conta a receber no Gestão MPA ("Medição N – Obra", com valor, vencimento, cliente da obra, centro de custo da obra e categoria "Medição de obra", criados sozinhos se faltarem). Paga num app = recebida no outro, nos dois sentidos; desfazer também. Voltar a rascunho tira a conta a receber (se ainda não recebida). Obra de demonstração não vai.
+- **Como:** gatilhos no banco com pg_net. App de Obras: `medicoes_avisar_mpa` chama `receber_medicao()` no Gestão MPA. Gestão MPA: `lancamentos_avisar_obras` chama `medicao_paga_no_crm()` no app de Obras. As duas funções são liberadas para `anon` (a chave publicável) e barram pelo segredo `integracao_obras_segredo`, guardado no Vault dos **dois** bancos com o mesmo valor (criado à mão, fora do Git). Trocar o segredo = trocar nos dois.
+- **Sem vai e volta:** cada lado só grava se algo mudou de fato (`is distinct from`).
+- **Ligação:** `centros_custo.obra_gestao_id` e `lancamentos.medicao_id` (no Gestão MPA) guardam os ids do app de Obras. O centro é ligado sozinho na primeira medição (pelo nome, ou criado).
+- **Se algo não chegar:** as respostas das chamadas ficam em `net._http_response` do banco que enviou (guardadas por pouco tempo).
