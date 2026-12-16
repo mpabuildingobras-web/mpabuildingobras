@@ -117,12 +117,14 @@ definirPerfil('socio')
 conferir('não comenta em cotação de outra obra', (await comentarCotacao('q1', 'Ana', 'oi')).erro !== null, true)
 
 // ---------- Usuários: o perfil é o teto ----------
-const novo = { nome: 'Pedro Silva', cpf: '111.444.777-35', senha: 'provisoria1', role: 'auxiliar', obras: [OBRA_CJF] }
+const novo = { nome: 'Pedro Silva', cpf: '111.444.777-35', senha: 'provisoria1', role: 'auxiliar', obras: [OBRA_CJF], modulos: ['diario'] }
 conferir('usuário completo passa', conferirUsuario(novo, usuarios).ok, true)
 conferir('CPF com dígito errado não passa', conferirUsuario({ ...novo, cpf: '111.444.777-00' }, usuarios).erros.cpf, 'Confira o CPF: os números não batem.')
 conferir('CPF repetido não passa', conferirUsuario({ ...novo, cpf: '529.982.247-25' }, usuarios).erros.cpf, 'Já existe um acesso com este CPF.')
 conferir('senha provisória curta não passa', Object.keys(conferirUsuario({ ...novo, senha: '123' }, usuarios).erros), ['senha'])
-conferir('editar não pede CPF nem senha de novo', conferirUsuario({ id: 'u3', nome: 'Rita Auxiliar', role: 'auxiliar', obras: [OBRA_CJF] }, usuarios).ok, true)
+conferir('editar não pede CPF nem senha de novo', conferirUsuario({ id: 'u3', nome: 'Rita Equipe', role: 'auxiliar', obras: [OBRA_CJF], modulos: ['diario'] }, usuarios).ok, true)
+conferir('equipe precisa de pelo menos um módulo', Object.keys(conferirUsuario({ ...novo, modulos: [] }, usuarios).erros), ['modulos'])
+conferir('cliente não precisa de módulo', conferirUsuario({ ...novo, role: 'cliente', modulos: [] }, usuarios).ok, true)
 conferir('auxiliar precisa de obra', Object.keys(conferirUsuario({ ...novo, obras: [] }, usuarios).erros), ['obras'])
 conferir('sócio não precisa de obra', conferirUsuario({ ...novo, role: 'socio', obras: [] }, usuarios).ok, true)
 conferir('o último sócio não perde o perfil', conferirUsuario({ id: 'u1', nome: 'Ana', role: 'cliente', obras: ['x'] },
@@ -133,8 +135,8 @@ conferir('usuário novo vê só as obras marcadas', (await listarObras('auxiliar
 conferir('bloquear tira a tela do menu', menuDoUsuario('socio', ['faturamento']).mais.includes('faturamento'), false)
 conferir('tela bloqueada não abre', podeAbrir('socio', 'faturamento', ['faturamento']), false)
 conferir('bloqueio não dá acesso além do perfil', podeAbrir('cliente', 'faturamento', []), false)
-conferir('bloqueada a tela inicial, abre a próxima', telaInicial('auxiliar', ['hoje']), 'meusDiarios')
-conferir('subtela segue a tela de origem', podeAbrir('auxiliar', 'diarioDia', ['hoje', 'meusDiarios']), false)
+conferir('bloqueada a tela inicial, abre a próxima', telaInicial('cliente', ['inicio']), 'pagamentos')
+conferir('subtela segue a tela de origem', podeAbrir('cliente', 'medicao', ['pagamentos']), false)
 conferir('"Meu perfil" não pode ser bloqueado (é onde se sai)', telasConfiguraveis('auxiliar').includes('perfil'), false)
 conferir('cliente não tem Gestão para marcar', telasConfiguraveis('cliente').includes('gestao'), false)
 

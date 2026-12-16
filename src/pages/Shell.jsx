@@ -31,19 +31,20 @@ import { Usuarios } from '../screens/usuarios'
 export default function Shell({ usuario, onSair }) {
   const perfil = usuario.role
   const bloqueadas = usuario.telas_bloqueadas ?? []
+  const modulos = usuario.modulos ?? []
   const { obra, obraId, recarregarObras } = useObra()
-  const [route, setRoute] = useState({ screen: telaInicial(perfil, bloqueadas), params: {}, obraId })
+  const [route, setRoute] = useState({ screen: telaInicial(perfil, bloqueadas, modulos), params: {}, obraId })
   // obraDestino: quando a tela abre já trocando de obra (ex.: da lista de obras para a ficha dela).
   const goto = (screen, params = {}, obraDestino = null) => {
-    if (!podeAbrir(perfil, screen, bloqueadas)) return
+    if (!podeAbrir(perfil, screen, bloqueadas, modulos)) return
     setRoute({ screen, params, obraId: obraDestino ?? obraId })
     window.scrollTo({ top: 0 })
   }
 
-  const menu = menuDoUsuario(perfil, bloqueadas)
+  const menu = menuDoUsuario(perfil, bloqueadas, modulos)
   // Subtela aberta em outra obra (um diário, uma medição) não vale na obra nova: volta para a lista.
-  const telaAtual = SUBTELAS[route.screen] && route.obraId !== obraId ? telaDoMenu(perfil, route.screen, bloqueadas) : route.screen
-  const doMenu = telaDoMenu(perfil, telaAtual, bloqueadas)
+  const telaAtual = SUBTELAS[route.screen] && route.obraId !== obraId ? telaDoMenu(perfil, route.screen, bloqueadas, modulos) : route.screen
+  const doMenu = telaDoMenu(perfil, telaAtual, bloqueadas, modulos)
   // Na barra do celular, uma tela que mora em "Mais" acende o botão "Mais".
   const ativoNaBarra = menu.barra.includes(doMenu) ? doMenu : 'mais'
   const p = { perfil, usuario, goto, params: route.params }
@@ -103,7 +104,7 @@ export default function Shell({ usuario, onSair }) {
     <div className="shell">
       <aside className="sidebar" aria-label="Menu">
         <div className="marca">
-          <img className="marca-logo" src="/logo-mpa-claro.webp" alt="MPA Building, Gestão de Obras" />
+          <img className="marca-logo" src="/logo-mpa.webp" alt="MPA Building, Gestão MPA" />
         </div>
         <nav className="side-nav">
           {menu.barra.map((t) => (
@@ -137,7 +138,7 @@ export default function Shell({ usuario, onSair }) {
       </PuxarParaAtualizar>
 
       <nav className="tabbar" aria-label="Navegação">
-        {itensDaBarra(perfil, bloqueadas).map((t) => (
+        {itensDaBarra(perfil, bloqueadas, modulos).map((t) => (
           <button
             key={t}
             className="tab"

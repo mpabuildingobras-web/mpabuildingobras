@@ -1,10 +1,13 @@
 // Quem vê qual tela. Dono único dos menus: shell, barra inferior e menu lateral leem daqui.
 // O perfil é o TETO de acesso; o sócio pode bloquear telas de cada usuário dentro desse teto
 // (telas_bloqueadas), mas nunca dar a alguém uma tela que o perfil dele não tem.
+// A Equipe (perfil 'auxiliar') é diferente desde 16/12/2026: ela só vê os MÓDULOS que o sócio
+// marcar para cada pessoa (profiles.modulos), e o banco confere o mesmo (tenho_modulo()).
 
 export const PERFIS = {
   socio: { rotulo: 'Sócio', inicio: 'inicio' },
-  auxiliar: { rotulo: 'Auxiliar', inicio: 'hoje' },
+  // Valor gravado continua 'auxiliar'; na tela é "Equipe" (16/12/2026).
+  auxiliar: { rotulo: 'Equipe', inicio: 'hoje' },
   cliente: { rotulo: 'Cliente', inicio: 'inicio' },
   // Arquiteta do projeto (30/11/2026): acompanha a obra sem ver dinheiro nenhum.
   arquiteta: { rotulo: 'Arquiteta', inicio: 'inicio' },
@@ -25,7 +28,7 @@ export const TELAS = {
   servicos: { titulo: 'Serviços', curto: 'Serviços', icone: 'ferramenta' },
   contratados: { titulo: 'Contratados', curto: 'Contrat.', icone: 'equipe' },
   orcamento: { titulo: 'Orçamento', curto: 'Orçam.', icone: 'orcamento' },
-  pagamentos: { titulo: 'Contas a pagar', curto: 'Pagar', icone: 'pagamento' },
+  pagamentos: { titulo: 'Financeiro', curto: 'Financeiro', icone: 'pagamento' },
   receber: { titulo: 'Contas a receber', curto: 'Receber', icone: 'pagamento' },
   faturamento: { titulo: 'Faturamento', curto: 'Faturam.', icone: 'pagamento' },
   cotacoes: { titulo: 'Compras', curto: 'Compras', icone: 'compras' },
@@ -38,6 +41,17 @@ export const TELAS = {
   mais: { titulo: 'Mais', curto: 'Mais', icone: 'mais' },
 }
 
+// Módulos que o sócio marca para cada pessoa da Equipe, na ordem em que aparecem no menu.
+// A lista do banco (CHECK em profiles.modulos) é a mesma: mudar aqui é mudar lá junto.
+export const MODULOS_EQUIPE = {
+  diario: { rotulo: 'Diário de obra', explica: 'lança e envia o diário das obras dela', telas: ['hoje', 'meusDiarios'] },
+  cronograma: { rotulo: 'Cronograma', explica: 'só ver, sem valores', telas: ['cronograma'] },
+  medicoes: { rotulo: 'Medições', explica: 'lança, fecha e marca como paga (excluir é só sócio)', telas: ['medicoes'] },
+  custos: { rotulo: 'Custos da obra', explica: 'lança e marca como pago o pagamento de prestador e outros custos', telas: ['financeiro'] },
+  compras: { rotulo: 'Compras', explica: 'monta o quadro de concorrência e envia ao cliente', telas: ['cotacoes'] },
+}
+export const LISTA_MODULOS = Object.keys(MODULOS_EQUIPE)
+
 // barra = itens fixos da barra inferior do celular (até 4; o 5º é "Mais" quando houver mais).
 // mais  = o resto, que no computador aparece direto no menu lateral.
 export const MENUS = {
@@ -48,9 +62,10 @@ export const MENUS = {
     barra: ['inicio', 'diario', 'cronograma', 'medicoes'],
     mais: ['painel', 'receber', 'evolucao', 'orcamento', 'servicos', 'contratados', 'cotacoes', 'financeiro', 'faturamento', 'fotos', 'obras', 'usuarios', 'perfil'],
   },
+  // Teto da Equipe: tudo o que algum módulo dá. Cada pessoa vê só os módulos dela (menuDoUsuario).
   auxiliar: {
-    barra: ['hoje', 'meusDiarios', 'perfil'],
-    mais: [],
+    barra: ['hoje', 'meusDiarios', 'cronograma', 'medicoes'],
+    mais: ['financeiro', 'cotacoes', 'perfil'],
   },
   cliente: {
     // Orçamento só com o valor ENG. por etapa e o total, nunca o MO (quadro, 24/11/2026);
@@ -87,9 +102,14 @@ export const SUBTELAS = {
 }
 
 // Menu de um usuário: o do perfil, menos o que o sócio bloqueou.
-export function menuDoUsuario(perfil, bloqueadas = []) {
+// Equipe: só as telas dos módulos dela, na ordem dos módulos; cabem 4 na barra, o resto vai para "Mais".
+export function menuDoUsuario(perfil, bloqueadas = [], modulos = []) {
   const m = MENUS[perfil]
   if (!m) return { barra: [], mais: [] }
+  if (perfil === 'auxiliar') {
+    const telas = [...LISTA_MODULOS.filter((x) => modulos.includes(x)).flatMap((x) => MODULOS_EQUIPE[x].telas), 'perfil']
+    return telas.length <= 4 ? { barra: telas, mais: [] } : { barra: telas.slice(0, 4), mais: telas.slice(4) }
+  }
   const livre = (t) => !bloqueadas.includes(t)
   return { barra: m.barra.filter(livre), mais: m.mais.filter(livre) }
 }
@@ -100,18 +120,18 @@ export const telasConfiguraveis = (perfil) => {
   return m ? [...m.barra, ...m.mais].filter((t) => t !== 'perfil') : []
 }
 
-export function telaInicial(perfil, bloqueadas = []) {
-  const m = menuDoUsuario(perfil, bloqueadas)
+export function telaInicial(perfil, bloqueadas = [], modulos = []) {
+  const m = menuDoUsuario(perfil, bloqueadas, modulos)
   const inicio = PERFIS[perfil]?.inicio
   return m.barra.includes(inicio) ? inicio : ([...m.barra, ...m.mais][0] ?? 'perfil')
 }
 
-export function podeAbrir(perfil, tela, bloqueadas = []) {
-  const m = menuDoUsuario(perfil, bloqueadas)
+export function podeAbrir(perfil, tela, bloqueadas = [], modulos = []) {
+  const m = menuDoUsuario(perfil, bloqueadas, modulos)
   if (!MENUS[perfil]) return false
   if (tela === 'mais') return m.mais.length > 0
   if (SUBTELAS_SO_SOCIO.includes(tela) && perfil !== 'socio') return false
-  if (SUBTELAS[tela]) return SUBTELAS[tela].some((pai) => podeAbrir(perfil, pai, bloqueadas))
+  if (SUBTELAS[tela]) return SUBTELAS[tela].some((pai) => podeAbrir(perfil, pai, bloqueadas, modulos))
   return m.barra.includes(tela) || m.mais.includes(tela)
 }
 
@@ -124,12 +144,12 @@ export function telaPrecisaDeObra(tela, params = {}) {
 }
 
 // Item do menu que acende quando a tela atual é uma subtela.
-export function telaDoMenu(perfil, tela, bloqueadas = []) {
+export function telaDoMenu(perfil, tela, bloqueadas = [], modulos = []) {
   if (!SUBTELAS[tela]) return tela
-  return SUBTELAS[tela].find((pai) => podeAbrir(perfil, pai, bloqueadas)) ?? tela
+  return SUBTELAS[tela].find((pai) => podeAbrir(perfil, pai, bloqueadas, modulos)) ?? tela
 }
 
-export function itensDaBarra(perfil, bloqueadas = []) {
-  const m = menuDoUsuario(perfil, bloqueadas)
+export function itensDaBarra(perfil, bloqueadas = [], modulos = []) {
+  const m = menuDoUsuario(perfil, bloqueadas, modulos)
   return m.mais.length ? [...m.barra, 'mais'] : [...m.barra]
 }

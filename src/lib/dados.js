@@ -45,16 +45,22 @@ export const HOJE = USAR_MOCK ? mock.HOJE : hojeEmBrasilia()
 
 let obraAtual = null
 let perfilAtual = null
+let modulosAtuais = []
 let nomeAtual = null
 
 // A metade de exemplo também precisa saber a obra e o perfil: avisamos as duas.
 export function definirObraAtual(obraId) { obraAtual = obraId; mockApi.definirObraAtual(obraId) }
-export function definirPerfil(perfil, nome = null) { perfilAtual = perfil; nomeAtual = nome; mockApi.definirPerfil(perfil) }
+export function definirPerfil(perfil, nome = null, modulos = []) {
+  perfilAtual = perfil; nomeAtual = nome; modulosAtuais = modulos; mockApi.definirPerfil(perfil, modulos)
+}
 
 const resposta = (data) => ({ data, erro: null })
 const recusa = (erro) => ({ data: null, erro })
 const ehSocio = () => perfilAtual === 'socio'
 const ehCliente = () => perfilAtual === 'cliente'
+// Sócio sempre; Equipe só com o módulo marcado (o banco confere o mesmo em tenho_modulo()).
+const temModulo = (m) => ehSocio() || (perfilAtual === 'auxiliar' && modulosAtuais.includes(m))
+const ehEquipeSem = (...mods) => perfilAtual === 'auxiliar' && !mods.some(temModulo)
 const visivel = (d) => !ehCliente() || d?.status === STATUS_DIARIO.aprovado
 
 // O erro do banco em português, dizendo sempre se gravou ou não.
@@ -77,7 +83,7 @@ async function lerMinhaConta() {
   const { data: sessao } = await supabase.auth.getSession()
   const id = sessao?.session?.user?.id
   if (!id) return resposta(null)
-  const { data, error } = await supabase.from('profiles').select('id, nome, email, perfil, situacao, telas_bloqueadas').eq('id', id).maybeSingle()
+  const { data, error } = await supabase.from('profiles').select('id, nome, email, perfil, situacao, telas_bloqueadas, modulos').eq('id', id).maybeSingle()
   if (error) return falha(error)
   if (!data) return recusa('Sua conta ainda não foi preparada. Fale com um dos sócios.')
   return resposta({ ...data, role: data.perfil })
@@ -509,7 +515,7 @@ export const listarValoresDosServicos = escolher(mockApi.listarValoresDosServico
 
 // O orçamento existe quando a planilha foi importada ou quando algum serviço já tem valor ao cliente.
 export const buscarOrcamento = escolher(mockApi.buscarOrcamento, async () => {
-  if (perfilAtual === 'auxiliar' || !obraAtual) return resposta(null)
+  if (ehEquipeSem('medicoes', 'custos') || !obraAtual) return resposta(null)
   const [o, s, v] = await Promise.all([
     supabase.from('orcamentos').select('titulo, created_at, qtd_etapas, qtd_itens').eq('obra_id', obraAtual).maybeSingle(),
     lerServicos(obraAtual),
@@ -748,13 +754,13 @@ const COLUNAS_CUSTO = 'id, obra_id, data, descricao, categoria, valor, pago, con
 const lerCusto = ({ contratados: c, ...k }) => ({ ...k, valor: Number(k.valor), contratado: c?.nome ?? '' })
 
 export const listarCustos = escolher(mockApi.listarCustos, async () => {
-  if (!ehSocio() || !obraAtual) return resposta([])
+  if (!temModulo('custos') || !obraAtual) return resposta([])
   const { data, error } = await supabase.from('custos').select(COLUNAS_CUSTO).eq('obra_id', obraAtual).order('data', { ascending: false })
   return error ? falha(error) : resposta(data.map(lerCusto))
 })
 
 export const salvarCusto = escolher(mockApi.salvarCusto, async (dados) => {
-  if (!ehSocio()) return recusa('Só sócio lança custo.')
+  if (!temModulo('custos')) return recusa('Você não tem o módulo Custos da obra.')
   if (!obraAtual) return recusa('Escolha uma obra antes de lançar custo.')
   const r = conferirCusto(dados)
   if (!r.ok) return { data: null, erro: 'Confira os campos.', erros: r.erros }
@@ -771,7 +777,7 @@ export const salvarCusto = escolher(mockApi.salvarCusto, async (dados) => {
 })
 
 export const excluirCusto = escolher(mockApi.excluirCusto, async (id) => {
-  if (!ehSocio()) return recusa('Só sócio exclui custo.')
+  if (!temModulo('custos')) return recusa('Você não tem o módulo Custos da obra.')
   const { data, error } = await supabase.from('custos').delete().eq('id', id).eq('obra_id', obraAtual).select('id')
   if (error) return falha(error)
   return data.length ? resposta(true) : recusa('Custo não encontrado nesta obra.')
@@ -840,14 +846,14 @@ const lerCotacao = ({ cotacoes_itens: it = [], cotacoes_propostas: p = [], cotac
 })
 
 export const listarCotacoes = escolher(mockApi.listarCotacoes, async () => {
-  if (perfilAtual === 'auxiliar' || !obraAtual) return resposta([])
+  if (ehEquipeSem('compras') || !obraAtual) return resposta([])
   const { data, error } = await supabase.from('cotacoes').select(COLUNAS_COTACAO).eq('obra_id', obraAtual).order('created_at', { ascending: false })
   return error ? falha(error) : resposta(data.map(lerCotacao))
 })
 
 // Cria a cotação com a lista de itens (ela nasce "Em cotação": o cliente ainda não vê).
 export const criarCotacao = escolher(mockApi.criarCotacao, async ({ titulo, itens = [] }) => {
-  if (!ehSocio()) return recusa('Só sócio monta cotação.')
+  if (!temModulo('compras')) return recusa('Você não tem o módulo Compras.')
   if (!obraAtual) return recusa('Escolha uma obra antes.')
   const r = conferirCotacao({ titulo, itens })
   if (r.erro) return recusa(r.erro)
@@ -865,7 +871,7 @@ export const criarCotacao = escolher(mockApi.criarCotacao, async ({ titulo, iten
 // Troca a lista de itens (só enquanto "Em cotação"): muda os que ficaram, cria os novos e apaga os
 // que saíram (com os preços deles).
 export const salvarItensCotacao = escolher(mockApi.salvarItensCotacao, async (cotacao, itens) => {
-  if (!ehSocio()) return recusa('Só sócio muda a cotação.')
+  if (!temModulo('compras')) return recusa('Você não tem o módulo Compras.')
   if (cotacao.status !== 'Em cotação') return recusa('Os itens só mudam antes de enviar ao cliente.')
   const r = conferirItens(itens)
   if (r.erro) return recusa(r.erro)
@@ -889,7 +895,7 @@ export const salvarItensCotacao = escolher(mockApi.salvarItensCotacao, async (co
 
 // Um fornecedor da cotação: dados, preços por item e (se veio) o PDF da proposta.
 export const salvarFornecedor = escolher(mockApi.salvarFornecedor, async (cotacao, dados, arquivo = null) => {
-  if (!ehSocio()) return recusa('Só sócio cadastra fornecedor.')
+  if (!temModulo('compras')) return recusa('Você não tem o módulo Compras.')
   if (cotacao.status === 'Comprado') return recusa('Esta cotação já foi comprada.')
   const r = conferirFornecedor(dados, cotacao.itens)
   if (r.erro) return recusa(r.erro)
@@ -923,7 +929,7 @@ export const salvarFornecedor = escolher(mockApi.salvarFornecedor, async (cotaca
 })
 
 export const excluirFornecedor = escolher(mockApi.excluirFornecedor, async (cotacao, proposta) => {
-  if (!ehSocio()) return recusa('Só sócio apaga fornecedor.')
+  if (!temModulo('compras')) return recusa('Você não tem o módulo Compras.')
   if (cotacao.status !== 'Em cotação') return recusa('Fornecedor só sai antes de enviar ao cliente.')
   const { data, error } = await supabase.from('cotacoes_propostas').delete().eq('id', proposta.id).eq('cotacao_id', cotacao.id).select('id')
   if (error) return falha(error)
@@ -948,7 +954,7 @@ export const escolherFornecedor = escolher(mockApi.escolherFornecedor, async (co
 
 // Enviar ao cliente, marcar o escolhido (com o fornecedor) e marcar comprado.
 export const mudarStatusCotacao = escolher(mockApi.mudarStatusCotacao, async (id, status, escolhida = null) => {
-  if (!ehSocio()) return recusa('Só sócio muda a cotação.')
+  if (!temModulo('compras')) return recusa('Você não tem o módulo Compras.')
   if (status === 'Escolhido' && !escolhida) return recusa('Escolha o fornecedor.')
   const campos = { status, ...(status === 'Escolhido' ? { escolhida } : {}), ...(status === 'Em cotação' || status === 'Aguardando cliente' ? { escolhida: null } : {}) }
   const { data, error } = await supabase.from('cotacoes').update(campos).eq('id', id).eq('obra_id', obraAtual).select('id')
@@ -957,7 +963,7 @@ export const mudarStatusCotacao = escolher(mockApi.mudarStatusCotacao, async (id
 })
 
 export const excluirCotacao = escolher(mockApi.excluirCotacao, async (id) => {
-  if (!ehSocio()) return recusa('Só sócio apaga cotação.')
+  if (!temModulo('compras')) return recusa('Você não tem o módulo Compras.')
   const { data: arquivos } = await supabase.from('cotacoes_propostas').select('arquivo').eq('cotacao_id', id)
   const { data, error } = await supabase.from('cotacoes').delete().eq('id', id).eq('obra_id', obraAtual).select('id')
   if (error) return falha(error)
@@ -984,7 +990,7 @@ export const comentarCotacao = escolher(mockApi.comentarCotacao, async (id, auto
 export const listarUsuarios = escolher(mockApi.listarUsuarios, async () => {
   if (!ehSocio()) return resposta([])
   const [p, m] = await Promise.all([
-    supabase.from('profiles').select('id, nome, email, perfil, situacao, telas_bloqueadas').order('nome'),
+    supabase.from('profiles').select('id, nome, email, perfil, situacao, telas_bloqueadas, modulos').order('nome'),
     supabase.from('membros').select('profile_id, obra_id'),
   ])
   if (p.error || m.error) return falha(p.error ?? m.error)
@@ -992,6 +998,7 @@ export const listarUsuarios = escolher(mockApi.listarUsuarios, async () => {
     ...u,
     role: u.perfil ?? 'pendente',
     telas_bloqueadas: u.telas_bloqueadas ?? [],
+    modulos: u.modulos ?? [],
     obras: m.data.filter((x) => x.profile_id === u.id).map((x) => x.obra_id),
   })))
 })
@@ -1035,6 +1042,8 @@ export const salvarUsuario = escolher(mockApi.salvarUsuario, async ({ obras = []
       perfil: dados.role,
       situacao: dados.situacao === 'bloqueado' ? 'bloqueado' : 'ativo',
       telas_bloqueadas: dados.telas_bloqueadas ?? [],
+      // Módulos só valem para a Equipe; quem muda para outro perfil perde os módulos.
+      modulos: dados.role === 'auxiliar' ? (dados.modulos ?? []) : [],
     })
   }
   const { error } = await supabase.from('profiles').update(campos).eq('id', id)
@@ -1114,14 +1123,14 @@ const lerMedicao = ({ medicoes_itens: itens = [], ...m }) => {
 }
 
 export const listarMedicoes = escolher(mockApi.listarMedicoes, async () => {
-  if (perfilAtual === 'auxiliar' || !obraAtual) return resposta([])
+  if (ehEquipeSem('medicoes', 'custos') || !obraAtual) return resposta([])
   const { data, error } = await supabase.from('medicoes').select(COLUNAS_MEDICAO).eq('obra_id', obraAtual).order('numero', { ascending: false })
   return error ? falha(error) : resposta(data.map(lerMedicao))
 })
 
 // Nova (sem id) ou rascunho em edição. lancamentos: [{ servico_id, percentual, valor }] só com % > 0.
 export const salvarMedicao = escolher(mockApi.salvarMedicao, async ({ id, data, observacao, lancamentos }) => {
-  if (!ehSocio()) return recusa('Só sócio lança medição.')
+  if (!temModulo('medicoes')) return recusa('Você não tem o módulo Medições.')
   if (!obraAtual) return recusa('Escolha uma obra.')
   let medicaoId = id
   if (!medicaoId) {
@@ -1155,25 +1164,25 @@ async function mudarMedicao(id, statusAntes, campos) {
 
 // Fechar = mandar ao cliente, com o vencimento. Os itens ficam travados.
 export const fecharMedicao = escolher(mockApi.fecharMedicao, async (id, vencimento) => {
-  if (!ehSocio()) return recusa('Só sócio fecha medição.')
+  if (!temModulo('medicoes')) return recusa('Você não tem o módulo Medições.')
   if (!vencimento) return recusa('Escolha a data de vencimento.')
   return mudarMedicao(id, 'Rascunho', { status: 'Fechada', vencimento })
 })
 
 export const marcarMedicaoPaga = escolher(mockApi.marcarMedicaoPaga, async (id, dataPagamento) => {
-  if (!ehSocio()) return recusa('Só sócio marca pagamento.')
+  if (!temModulo('medicoes')) return recusa('Você não tem o módulo Medições.')
   if (!dataPagamento) return recusa('Escolha a data em que o cliente pagou.')
   return mudarMedicao(id, 'Fechada', { status: 'Paga', data_pagamento: dataPagamento })
 })
 
 // Lançou o pagamento errado: volta para "a receber".
 export const desfazerPagamento = escolher(mockApi.desfazerPagamento, async (id) => {
-  if (!ehSocio()) return recusa('Só sócio mexe no pagamento.')
+  if (!temModulo('medicoes')) return recusa('Você não tem o módulo Medições.')
   return mudarMedicao(id, 'Paga', { status: 'Fechada', data_pagamento: null })
 })
 
 export const mudarVencimento = escolher(mockApi.mudarVencimento, async (id, vencimento) => {
-  if (!ehSocio()) return recusa('Só sócio muda o vencimento.')
+  if (!temModulo('medicoes')) return recusa('Você não tem o módulo Medições.')
   if (!vencimento) return recusa('Escolha a data de vencimento.')
   return mudarMedicao(id, 'Fechada', { vencimento })
 })

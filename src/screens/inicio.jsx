@@ -6,6 +6,7 @@ import { dataBR, ddmm } from '../lib/formato'
 import { useObra } from '../lib/ObraContext'
 import { porcento, reais } from '../lib/orcamento'
 import { ehDiaUtil } from '../lib/cronograma'
+import { pode } from '../lib/permissoes'
 import { carregarResumoOrcamento } from './orcamento'
 import { CabecalhoMeses, LegendaCronograma, LinhaEtapa, montarRegua } from './cronograma'
 
@@ -93,7 +94,7 @@ function Diario({ o }) {
 // números embaixo. Padrão enviado pela sócia em 30/11/2026. Para o sócio o cronograma vem
 // fechado (com muitas obras a tela ficaria comprida) e abre no botão "Ver cronograma";
 // o cliente e a arquiteta, que têm uma obra só, veem o cronograma sempre aberto.
-function CartaoObra({ o, socio, onAbrir }) {
+function CartaoObra({ o, socio, onAbrir, foto }) {
   const [aberto, setAberto] = useState(!socio)
   const proxima = o.linhas.filter((l) => !l.inicioReal && !l.concluido).sort((a, b) => a.inicio.localeCompare(b.inicio))[0]
   const atrasados = o.atrasados.length
@@ -101,6 +102,11 @@ function CartaoObra({ o, socio, onAbrir }) {
   const regua = tem && aberto ? montarRegua({ obra: o.obra, linhas: o.linhas, previsaoEntrega: o.previsao }) : null
   return (
     <div className={`dash-obra${socio ? '' : ' dash-largo'}`}>
+      {socio && (
+        <span className="dash-obra-capa">
+          {foto ? <img src={foto} alt="" /> : <Icon nome="obra" tamanho={36} />}
+        </span>
+      )}
       <span className="dash-obra-topo">
         <span>
           <span className="dash-obra-nome">{o.nome}</span>
@@ -166,7 +172,8 @@ async function carregarSocio() {
 
 function InicioSocio({ usuario, goto }) {
   const estado = useCarregar(carregarSocio)
-  const { trocarObra } = useObra()
+  const { obras, trocarObra } = useObra()
+  const fotoDe = (id) => obras.find((x) => x.id === id)?.foto ?? null
   const abrir = (id, tela = 'evolucao') => { trocarObra(id); goto(tela, {}, id) }
   const d = estado.data
   const t = d?.totais
@@ -174,17 +181,34 @@ function InicioSocio({ usuario, goto }) {
     <Carregando estado={estado}>
       {d && (
         <div className="dash">
-          <section className="dash-hero">
-            <h1>{saudacao()}, {primeiroNome(usuario.nome)}.</h1>
-            <p>
-              {dataPorExtenso(HOJE)} · {plural(t.obras, 'obra', 'obras')}
-              {t.obras > 0 && ` · ${t.pedemAtencao ? plural(t.pedemAtencao, 'pede atenção', 'pedem atenção') : 'todas no prazo'}`}
-            </p>
-            <div className="dash-kpis">
-              <div className="dash-kpi"><b className="num">{porcento(t.realizadoMedio)}</b><span>realizado médio</span><small>previsto {porcento(t.previstoMedio)}</small></div>
-              <div className="dash-kpi"><b className="num">{t.efetivoHoje}</b><span>pessoas na obra hoje</span><small>{plural(t.obrasComDiarioHoje, 'obra com diário', 'obras com diário')}</small></div>
-              <div className="dash-kpi"><b className="num">{t.servicosAtrasados}</b><span>serviços atrasados</span><small>em todas as obras</small></div>
-              <div className="dash-kpi"><b className="num">{t.diariosParaAprovar}</b><span>diários para aprovar</span><small>enviados pela equipe</small></div>
+          <div className="dash-cab">
+            <div>
+              <h1>Painel</h1>
+              <p>{saudacao()}, {primeiroNome(usuario.nome)} · {dataPorExtenso(HOJE)}</p>
+            </div>
+            {pode('obra.criar', usuario) && <button className="btn btn-primary" onClick={() => goto('fichaObra', { nova: true })}>+ Nova obra</button>}
+          </div>
+          <section className="dash-numeros">
+            <div className="dash-numero escuro">
+              <span>Realizado médio</span>
+              <b className="num">{porcento(t.realizadoMedio)}</b>
+              <span className="bar"><i style={{ width: `${Math.min(t.realizadoMedio, 1) * 100}%` }}></i></span>
+              <small>previsto {porcento(t.previstoMedio)}</small>
+            </div>
+            <div className="dash-numero">
+              <span>Obras em andamento</span>
+              <b className="num">{t.obras}</b>
+              <small>{t.obras > 0 ? (t.pedemAtencao ? plural(t.pedemAtencao, 'pede atenção', 'pedem atenção') : 'todas no prazo') : 'nenhuma ainda'}</small>
+            </div>
+            <div className="dash-numero">
+              <span>Pessoas na obra hoje</span>
+              <b className="num">{t.efetivoHoje}</b>
+              <small>{plural(t.obrasComDiarioHoje, 'obra com diário', 'obras com diário')}</small>
+            </div>
+            <div className="dash-numero">
+              <span>Diários para aprovar</span>
+              <b className="num">{t.diariosParaAprovar}</b>
+              <small className={t.servicosAtrasados ? 'c-red' : ''}>{plural(t.servicosAtrasados, 'serviço atrasado', 'serviços atrasados')}</small>
             </div>
           </section>
 
@@ -194,7 +218,8 @@ function InicioSocio({ usuario, goto }) {
           ) : (
             <div className="dash-corpo">
               <div className="dash-obras">
-                {d.obras.map((o) => <CartaoObra key={o.id} o={o} socio onAbrir={() => abrir(o.id, 'cronograma')} />)}
+                <div className="dash-secao"><h2>Obras em andamento</h2><button className="btn-texto" onClick={() => goto('obras')}>Ver todas</button></div>
+                {d.obras.map((o) => <CartaoObra key={o.id} o={o} socio foto={fotoDe(o.id)} onAbrir={() => abrir(o.id, 'cronograma')} />)}
               </div>
 
               <aside className="dash-atencao panel">
@@ -254,6 +279,7 @@ async function carregarCliente(perfil) {
 
 function InicioCliente({ usuario, goto, perfil }) {
   const estado = useCarregar(() => carregarCliente(perfil))
+  const { obra: obraAberta } = useObra()
   const d = estado.data
   const o = d?.obraResumo
   const atras = o && o.diferenca <= -1
@@ -262,7 +288,8 @@ function InicioCliente({ usuario, goto, perfil }) {
       {d && !d.obra && <Vazio icone="obra" titulo="Nenhuma obra liberada para você" texto="Fale com a engenharia para vincular a sua obra à sua conta." />}
       {d?.obra && (
         <div className="dash">
-          <section className="dash-hero">
+          <section className={`dash-hero dash-hero-capa${obraAberta?.foto ? ' com-foto' : ''}`}>
+            {obraAberta?.foto && <img className="dash-hero-foto" src={obraAberta.foto} alt={`Foto de ${d.obra.nome}`} />}
             <div className="dash-hero-texto">
               <h1>{saudacao()}, {primeiroNome(usuario.nome)}.</h1>
               <p>{d.obra.nome} · {dataPorExtenso(HOJE)}</p>

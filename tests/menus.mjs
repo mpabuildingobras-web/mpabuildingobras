@@ -1,5 +1,5 @@
 // Quem vê o quê no menu. Errar aqui é mostrar dinheiro para quem não pode.
-import { MENUS, PERFIS, TELAS, TELAS_COM_DINHEIRO, TELAS_SO_SOCIO, itensDaBarra, podeAbrir } from '../src/lib/menus.js'
+import { LISTA_MODULOS, MENUS, PERFIS, TELAS, TELAS_COM_DINHEIRO, TELAS_SO_SOCIO, itensDaBarra, menuDoUsuario, podeAbrir, telaInicial } from '../src/lib/menus.js'
 
 let ok = 0
 let tot = 0
@@ -17,24 +17,35 @@ function conferir(descricao, real, esperado) {
 
 const telasDe = (perfil) => [...MENUS[perfil].barra, ...MENUS[perfil].mais]
 
-conferir('auxiliar não abre nenhuma tela com dinheiro',
-  telasDe('auxiliar').filter((t) => TELAS_COM_DINHEIRO.includes(t)), [])
 conferir('cliente não abre tela só de sócio',
   telasDe('cliente').filter((t) => TELAS_SO_SOCIO.includes(t)), [])
-conferir('auxiliar não abre tela só de sócio',
-  telasDe('auxiliar').filter((t) => TELAS_SO_SOCIO.includes(t)), [])
 conferir('só o sócio abre o Faturamento',
-  Object.keys(MENUS).filter((p) => podeAbrir(p, 'faturamento')), ['socio'])
+  Object.keys(MENUS).filter((p) => podeAbrir(p, 'faturamento', [], LISTA_MODULOS)), ['socio'])
 
+// Teto de cada perfil (a Equipe com todos os módulos marcados).
+const modulosDe = (perfil) => (perfil === 'auxiliar' ? LISTA_MODULOS : [])
 for (const perfil of Object.keys(MENUS)) {
-  conferir(`${perfil}: barra do celular tem no máximo 5 itens`, itensDaBarra(perfil).length <= 5, true)
-  conferir(`${perfil}: tela inicial está no menu dele`, podeAbrir(perfil, PERFIS[perfil].inicio), true)
+  conferir(`${perfil}: barra do celular tem no máximo 5 itens`, itensDaBarra(perfil, [], modulosDe(perfil)).length <= 5, true)
+  conferir(`${perfil}: tela inicial está no menu dele`, podeAbrir(perfil, telaInicial(perfil, [], modulosDe(perfil)), [], modulosDe(perfil)), true)
   conferir(`${perfil}: toda tela do menu tem título`, telasDe(perfil).every((t) => TELAS[t]), true)
 }
 
-conferir('auxiliar sem "Mais" na barra', itensDaBarra('auxiliar').includes('mais'), false)
-conferir('auxiliar abre o diário do dia (pelo "Meus diários")', podeAbrir('auxiliar', 'diarioDia'), true)
-conferir('auxiliar NÃO abre o detalhe de medição', podeAbrir('auxiliar', 'medicao'), false)
+// Equipe por módulo (16/12/2026): cada pessoa vê só os módulos que o sócio marcou.
+const telasEquipe = (mods) => { const m = menuDoUsuario('auxiliar', [], mods); return [...m.barra, ...m.mais] }
+conferir('equipe só com Diário: diário de hoje, meus diários e perfil', telasEquipe(['diario']), ['hoje', 'meusDiarios', 'perfil'])
+conferir('equipe só com Diário e Cronograma não abre tela com dinheiro', telasEquipe(['diario', 'cronograma']).filter((t) => TELAS_COM_DINHEIRO.includes(t)), [])
+conferir('equipe sem módulo nenhum só tem Meu perfil', telasEquipe([]), ['perfil'])
+conferir('equipe só com Custos abre Custos da obra', podeAbrir('auxiliar', 'financeiro', [], ['custos']), true)
+conferir('equipe só com Custos NÃO abre Medições', podeAbrir('auxiliar', 'medicoes', [], ['custos']), false)
+conferir('equipe com Medições abre o detalhe de medição', podeAbrir('auxiliar', 'medicao', [], ['medicoes']), true)
+conferir('equipe sem Medições NÃO abre o detalhe de medição', podeAbrir('auxiliar', 'medicao', [], ['diario']), false)
+conferir('equipe sem Diário NÃO abre o diário do dia', podeAbrir('auxiliar', 'diarioDia', [], ['custos']), false)
+conferir('equipe com Diário abre o diário do dia (pelo "Meus diários")', podeAbrir('auxiliar', 'diarioDia', [], ['diario']), true)
+conferir('equipe com Cronograma NÃO edita serviço', podeAbrir('auxiliar', 'editarServico', [], ['cronograma']), false)
+conferir('equipe com Diário só: sem "Mais" na barra', itensDaBarra('auxiliar', [], ['diario']).includes('mais'), false)
+conferir('equipe com todos os módulos nunca abre Usuários, Obras, Receber, Faturamento, Serviços ou Contratados',
+  ['usuarios', 'obras', 'receber', 'faturamento', 'servicos', 'contratados', 'orcamento', 'evolucao', 'painel'].filter((t) => podeAbrir('auxiliar', t, [], LISTA_MODULOS)), [])
+conferir('equipe: telas_bloqueadas não liberam nada fora dos módulos', podeAbrir('auxiliar', 'medicoes', ['hoje'], ['diario']), false)
 conferir('cliente abre o detalhe de medição (pelos Pagamentos)', podeAbrir('cliente', 'medicao'), true)
 conferir('perfil desconhecido não abre nada', podeAbrir('pendente', 'painel'), false)
 

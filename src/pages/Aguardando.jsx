@@ -2,7 +2,7 @@
 export default function Aguardando({ bloqueado, onSair }) {
   return (
     <div className="acesso">
-      <div className="acesso-marca"><img className="acesso-logo-img" src="/logo-mpa.webp" alt="MPA Building, Gestão de Obras" /></div>
+      <div className="acesso-marca"><img className="acesso-logo-img" src="/logo-mpa.webp" alt="MPA Building, Gestão MPA" /></div>
       <div className="acesso-cartao estreito">
         <div className="acesso-cartao-topo">{bloqueado ? 'Acesso encerrado' : 'Aguardando liberação'}</div>
         <div className="acesso-coluna">

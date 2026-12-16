@@ -28,7 +28,8 @@ let proximoId = 1
 const novoId = (prefixo) => `${prefixo}-novo-${proximoId++}`
 
 export function definirObraAtual(obraId) { obraAtual = obraId }
-export function definirPerfil(perfil) { perfilAtual = perfil }
+let modulosAtuais = []
+export function definirPerfil(perfil, modulos = []) { perfilAtual = perfil; modulosAtuais = modulos }
 
 // Mesmo formato que o Supabase vai devolver depois: { data, erro }.
 const resposta = (data) => Promise.resolve({ data, erro: null })
@@ -36,6 +37,8 @@ const recusa = (erro) => Promise.resolve({ data: null, erro })
 const daObra = (lista) => somenteDaObra(lista, obraAtual)
 const ehSocio = () => perfilAtual === 'socio'
 const ehCliente = () => perfilAtual === 'cliente'
+const temModulo = (m) => ehSocio() || (perfilAtual === 'auxiliar' && modulosAtuais.includes(m))
+const ehEquipeSem = (...mods) => perfilAtual === 'auxiliar' && !mods.some(temModulo)
 
 // ---------- Entrada ----------
 const semSenha = ({ senha_teste: _, ...u }) => u
@@ -512,7 +515,7 @@ export function importarOrcamento(estudo) {
 }
 
 export function buscarOrcamento() {
-  if (perfilAtual === 'auxiliar') return resposta(null)
+  if (ehEquipeSem('medicoes', 'custos')) return resposta(null)
   const cab = daObra(mock.orcamentos)[0]
   if (!cab || (ehCliente() && !cab.importado_em)) return resposta(null)
   const itens = mock.itensDoOrcamento(obraAtual).map((i) => (ehSocio() ? i : { ...i, custo_mo: undefined }))
@@ -523,7 +526,7 @@ const medicaoDaObra = (id) => daObra(mock.medicoes).find((m) => m.id === id)
 const somaItens = (itens) => Math.round(itens.reduce((t, i) => t + i.valor, 0) * 100) / 100
 
 export function salvarMedicao({ id, data, observacao, lancamentos }) {
-  if (!ehSocio()) return recusa('Só sócio lança medição.')
+  if (!temModulo('medicoes')) return recusa('Você não tem o módulo Medições.')
   let m = id ? medicaoDaObra(id) : null
   if (id && (!m || m.status !== 'Rascunho')) return recusa('Medição fechada não muda. Para corrigir, crie a próxima medição.')
   if (!m) {
@@ -542,10 +545,10 @@ function mudarMedicaoMock(id, antes, campos) {
   Object.assign(m, campos)
   return resposta({ id })
 }
-export const fecharMedicao = (id, vencimento) => (!ehSocio() ? recusa('Só sócio fecha medição.') : !vencimento ? recusa('Escolha a data de vencimento.') : mudarMedicaoMock(id, 'Rascunho', { status: 'Fechada', vencimento }))
-export const marcarMedicaoPaga = (id, d) => (!ehSocio() ? recusa('Só sócio marca pagamento.') : !d ? recusa('Escolha a data em que o cliente pagou.') : mudarMedicaoMock(id, 'Fechada', { status: 'Paga', data_pagamento: d }))
-export const desfazerPagamento = (id) => (!ehSocio() ? recusa('Só sócio mexe no pagamento.') : mudarMedicaoMock(id, 'Paga', { status: 'Fechada', data_pagamento: null }))
-export const mudarVencimento = (id, v) => (!ehSocio() ? recusa('Só sócio muda o vencimento.') : mudarMedicaoMock(id, 'Fechada', { vencimento: v }))
+export const fecharMedicao = (id, vencimento) => (!temModulo('medicoes') ? recusa('Você não tem o módulo Medições.') : !vencimento ? recusa('Escolha a data de vencimento.') : mudarMedicaoMock(id, 'Rascunho', { status: 'Fechada', vencimento }))
+export const marcarMedicaoPaga = (id, d) => (!temModulo('medicoes') ? recusa('Você não tem o módulo Medições.') : !d ? recusa('Escolha a data em que o cliente pagou.') : mudarMedicaoMock(id, 'Fechada', { status: 'Paga', data_pagamento: d }))
+export const desfazerPagamento = (id) => (!temModulo('medicoes') ? recusa('Você não tem o módulo Medições.') : mudarMedicaoMock(id, 'Paga', { status: 'Fechada', data_pagamento: null }))
+export const mudarVencimento = (id, v) => (!temModulo('medicoes') ? recusa('Você não tem o módulo Medições.') : mudarMedicaoMock(id, 'Fechada', { vencimento: v }))
 export function excluirMedicao(id) {
   if (!ehSocio()) return recusa('Só sócio exclui medição.')
   const m = medicaoDaObra(id)
@@ -563,18 +566,18 @@ export function buscarBaseReceber() {
 }
 
 export function listarMedicoes() {
-  if (perfilAtual === 'auxiliar') return resposta([])
+  if (ehEquipeSem('medicoes', 'custos')) return resposta([])
   const lista = daObra(mock.medicoes).filter((m) => !ehCliente() || m.status !== 'Rascunho')
   return resposta([...lista].sort((a, b) => b.numero - a.numero))
 }
 
 export function listarCotacoes() {
-  if (perfilAtual === 'auxiliar') return resposta([])
+  if (ehEquipeSem('compras')) return resposta([])
   return resposta(daObra(mock.cotacoes).filter((q) => !ehCliente() || q.status !== 'Em cotação'))
 }
 
 export function criarCotacao({ titulo, itens = [] }) {
-  if (!ehSocio()) return recusa('Só sócio monta cotação.')
+  if (!temModulo('compras')) return recusa('Você não tem o módulo Compras.')
   if (!obraAtual) return recusa('Escolha uma obra antes.')
   const r = conferirCotacao({ titulo, itens })
   if (r.erro) return recusa(r.erro)
@@ -589,7 +592,7 @@ export function criarCotacao({ titulo, itens = [] }) {
 const cotacaoDaObra = (id) => daObra(mock.cotacoes).find((x) => x.id === id)
 
 export function salvarItensCotacao(cotacao, itens) {
-  if (!ehSocio()) return recusa('Só sócio muda a cotação.')
+  if (!temModulo('compras')) return recusa('Você não tem o módulo Compras.')
   const q = cotacaoDaObra(cotacao.id)
   if (!q || q.status !== 'Em cotação') return recusa('Os itens só mudam antes de enviar ao cliente.')
   const r = conferirItens(itens)
@@ -600,7 +603,7 @@ export function salvarItensCotacao(cotacao, itens) {
 }
 
 export function salvarFornecedor(cotacao, dados, arquivo = null) {
-  if (!ehSocio()) return recusa('Só sócio cadastra fornecedor.')
+  if (!temModulo('compras')) return recusa('Você não tem o módulo Compras.')
   const q = cotacaoDaObra(cotacao.id)
   if (!q) return recusa('Cotação não encontrada nesta obra.')
   if (q.status === 'Comprado') return recusa('Esta cotação já foi comprada.')
@@ -619,7 +622,7 @@ export function salvarFornecedor(cotacao, dados, arquivo = null) {
 }
 
 export function excluirFornecedor(cotacao, proposta) {
-  if (!ehSocio()) return recusa('Só sócio apaga fornecedor.')
+  if (!temModulo('compras')) return recusa('Você não tem o módulo Compras.')
   const q = cotacaoDaObra(cotacao.id)
   if (!q || q.status !== 'Em cotação') return recusa('Fornecedor só sai antes de enviar ao cliente.')
   q.propostas = q.propostas.filter((p) => p.id !== proposta.id)
@@ -644,7 +647,7 @@ export function escolherFornecedor(cotacaoId, propostaId, comentario = '', autor
 }
 
 export function mudarStatusCotacao(id, status, escolhida = null) {
-  if (!ehSocio()) return recusa('Só sócio muda a cotação.')
+  if (!temModulo('compras')) return recusa('Você não tem o módulo Compras.')
   const q = daObra(mock.cotacoes).find((x) => x.id === id)
   if (!q) return recusa('Cotação não encontrada nesta obra.')
   if (status === 'Escolhido' && !escolhida) return recusa('Escolha o fornecedor.')
@@ -655,7 +658,7 @@ export function mudarStatusCotacao(id, status, escolhida = null) {
 }
 
 export function excluirCotacao(id) {
-  if (!ehSocio()) return recusa('Só sócio apaga cotação.')
+  if (!temModulo('compras')) return recusa('Você não tem o módulo Compras.')
   const q = daObra(mock.cotacoes).find((x) => x.id === id)
   if (!q || q.status !== 'Em cotação') return recusa('Só se apaga cotação que ainda não foi enviada ao cliente.')
   mock.cotacoes.splice(mock.cotacoes.indexOf(q), 1)
@@ -675,11 +678,11 @@ export function comentarCotacao(id, autor, texto) {
 
 const comNome = (k) => ({ ...k, contratado: mock.contratados.find((c) => c.id === k.contratado_id)?.nome ?? '' })
 export function listarCustos() {
-  return resposta(ehSocio() ? [...daObra(mock.custos)].sort((a, b) => b.data.localeCompare(a.data)).map(comNome) : [])
+  return resposta(temModulo('custos') ? [...daObra(mock.custos)].sort((a, b) => b.data.localeCompare(a.data)).map(comNome) : [])
 }
 
 export function salvarCusto(dados) {
-  if (!ehSocio()) return recusa('Só sócio lança custo.')
+  if (!temModulo('custos')) return recusa('Você não tem o módulo Custos da obra.')
   if (!obraAtual) return recusa('Escolha uma obra antes de lançar custo.')
   if (dados.id && !daObra(mock.custos).some((k) => k.id === dados.id)) return recusa('Este custo não é desta obra.')
   const r = conferirCusto(dados)
@@ -693,7 +696,7 @@ export function salvarCusto(dados) {
 }
 
 export function excluirCusto(id) {
-  if (!ehSocio()) return recusa('Só sócio exclui custo.')
+  if (!temModulo('custos')) return recusa('Você não tem o módulo Custos da obra.')
   const k = daObra(mock.custos).find((x) => x.id === id)
   if (!k) return recusa('Custo não encontrado nesta obra.')
   mock.custos.splice(mock.custos.indexOf(k), 1)
@@ -784,6 +787,7 @@ export function salvarUsuario({ obras = [], ...dados }) {
     mock.usuarios.push(u)
   }
   u.perfil = u.role
+  u.modulos = u.role === 'auxiliar' ? (dados.modulos ?? []) : []
   for (let i = mock.membros.length - 1; i >= 0; i--) {
     if (mock.membros[i].usuario_id === u.id) mock.membros.splice(i, 1)
   }

@@ -9,7 +9,7 @@ export default function Entrada({ onEntrar }) {
   return (
     <div className="acesso">
       <div className="acesso-marca">
-        <img className="acesso-logo-img" src="/logo-mpa.webp" alt="MPA Building, Gestão de Obras" />
+        <img className="acesso-logo-img" src="/logo-mpa.webp" alt="MPA Building, Gestão MPA" />
       </div>
       {!porta && <Escolha onEscolher={setPorta} />}
       {porta === 'construtor' && (

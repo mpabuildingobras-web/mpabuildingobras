@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { pode } from '../lib/permissoes'
 import { Carregando, Icon, Titulo, Vazio, useAviso, useCarregar, useOcupado } from '../components'
 import {
   HOJE, buscarBaseReceber, buscarObraAtual, buscarOrcamento, desfazerPagamento, excluirMedicao, fecharMedicao,
@@ -89,17 +90,19 @@ export function Medicoes({ goto }) {
 }
 
 // ---------- Detalhe: sócio monta, fecha e marca paga; cliente só lê ----------
-export function MedicaoDetalhe({ params, perfil, goto }) {
+export function MedicaoDetalhe({ params, usuario, goto }) {
   const estado = useCarregar(carregarObraEMedicoes)
   const d = estado.data
   if (!d) return <Carregando estado={estado} />
   if (!d.orcamento) return <Vazio icone="orcamento" titulo="Esta obra ainda não tem orçamento" texto="A medição usa os itens e valores do orçamento." />
   const atual = params.nova ? null : d.medicoes.find((m) => m.id === params.id)
   if (!params.nova && !atual) return <Vazio titulo="Medição não encontrada nesta obra" texto="Ela pode ser de outra obra." />
-  const editavel = perfil === 'socio' && (!atual || atual.status === STATUS_MEDICAO.rascunho)
+  // Sócio, ou alguém da Equipe com o módulo Medições (16/12/2026). Excluir continua só sócio.
+  const podeMexer = pode('medicoes.gerar', usuario)
+  const editavel = podeMexer && (!atual || atual.status === STATUS_MEDICAO.rascunho)
   return editavel
     ? <EditarMedicao key={atual?.id ?? 'nova'} orcamento={d.orcamento} medicoes={d.medicoes} atual={atual} goto={goto} recarregar={estado.recarregar} />
-    : <VerMedicao orcamento={d.orcamento} medicoes={d.medicoes} m={atual} socio={perfil === 'socio'} recarregar={estado.recarregar} goto={goto} />
+    : <VerMedicao orcamento={d.orcamento} medicoes={d.medicoes} m={atual} socio={podeMexer} podeExcluir={pode('medicoes.apagar', usuario)} recarregar={estado.recarregar} goto={goto} />
 }
 
 function EditarMedicao({ orcamento, medicoes, atual, goto, recarregar }) {
@@ -214,7 +217,7 @@ function EditarMedicao({ orcamento, medicoes, atual, goto, recarregar }) {
   )
 }
 
-function VerMedicao({ orcamento, medicoes, m, socio, recarregar, goto }) {
+function VerMedicao({ orcamento, medicoes, m, socio, podeExcluir, recarregar, goto }) {
   const planilha = montarPlanilha(orcamento.itens, medicoes, m)
   const medidos = planilha.linhas.filter((l) => l.estaPct > 0)
   const [data, setData] = useState(HOJE)
@@ -281,7 +284,7 @@ function VerMedicao({ orcamento, medicoes, m, socio, recarregar, goto }) {
           <button type="button" className="btn" disabled={ocupado} onClick={() => window.confirm('Desfazer o pagamento? A medição volta para "a receber".') && acao(() => desfazerPagamento(m.id), 'Pagamento desfeito.')}>Desfazer pagamento</button>
         </div>
       )}
-      {socio && ultima && (
+      {podeExcluir && ultima && (
         <div className="section">
           <button type="button" className="btn-excluir" disabled={ocupado} onClick={excluir}><Icon nome="lixeira" tamanho={18} />Excluir medição</button>
         </div>
@@ -317,7 +320,7 @@ export function Pagamentos({ goto }) {
   )
   return (
     <>
-      <Titulo rotulo="Contas a pagar" titulo="O que pagar e o que já foi pago" />
+      <Titulo rotulo="Financeiro" titulo="O que pagar e o que já foi pago" />
       <Carregando estado={estado}>
         {lista.length === 0 ? (
           <Vazio icone="pagamento" titulo="Nenhum pagamento por enquanto" texto="Quando a engenharia fechar a primeira medição, o valor e a data de pagamento aparecem aqui." />

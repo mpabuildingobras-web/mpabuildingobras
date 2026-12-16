@@ -49,6 +49,18 @@ conferir('cliente não vê custo', pode('custo_mo.ver', ativo('cliente')), false
 conferir('auxiliar não vê dado do contratante', pode('contratante.ver', ativo('auxiliar')), false)
 conferir('ninguém mexe no histórico, nem o sócio', pode('historico.mudar', ativo('socio')), false)
 
+// 4a) Equipe por módulo (16/12/2026): a ação "com o módulo" só vale para quem tem aquele módulo.
+const equipe = (modulos) => ({ id: 'eu', perfil: 'auxiliar', situacao: 'ativo', modulos })
+conferir('equipe com Medições gera medição', pode('medicoes.gerar', equipe(['medicoes'])), true)
+conferir('equipe só com Custos NÃO gera medição', pode('medicoes.gerar', equipe(['custos'])), false)
+conferir('equipe com Medições NÃO exclui medição', pode('medicoes.apagar', equipe(['medicoes'])), false)
+conferir('equipe com Custos lança custo', pode('financeiro.editar', equipe(['custos'])), true)
+conferir('equipe com Compras monta cotação', pode('compras.editar', equipe(['compras'])), true)
+conferir('equipe com todos os módulos NÃO vê orçamento', pode('orcamento.ver', equipe(['diario', 'cronograma', 'medicoes', 'custos', 'compras'])), false)
+conferir('equipe bloqueada com módulo não pode nada', pode('medicoes.gerar', { ...equipe(['medicoes']), situacao: 'bloqueado' }), false)
+conferir('cliente com "módulo" na conta continua sem gerar medição', pode('medicoes.gerar', { id: 'eu', perfil: 'cliente', situacao: 'ativo', modulos: ['medicoes'] }), false)
+conferir('toda ação "com o módulo" diz qual módulo', Object.values(quadro.acoes).filter((a) => quadro.perfis.some((p) => a[p] === 'com o módulo')).every((a) => ['diario', 'cronograma', 'medicoes', 'custos', 'compras'].includes(a.modulo)), true)
+
 // 4b) Toda chave que o código pede em pode('...') existe no quadro (chave escrita errado só
 // apareceria com a tela aberta).
 const arquivos = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

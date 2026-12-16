@@ -1,6 +1,8 @@
 # Quem pode o quê: Gestão de Obra
 
-Última atualização: 23/11/2026 · Decidido por: Manuela
+Última atualização: 16/12/2026 · Decidido por: Manuela
+
+**16/12/2026 · Equipe por módulo:** o perfil `auxiliar` aparece como "Equipe". O sócio marca, para cada pessoa, os módulos que ela usa (Diário, Cronograma, Medições, Custos da obra, Compras); nas células "com o módulo" só quem tem aquele módulo pode. Excluir medição continua só sócio. Pedido da Manuela ao juntar o Gestão MPA neste app (o "Auxiliar nunca vê valor" passa a valer só para quem não tem módulo de dinheiro).
 
 Conferido linha por linha na página `docs/permissoes/quem-pode-o-que.html`. A cópia que o código lê é `docs/permissoes/quadro.json`. **Em permissões, este arquivo manda sobre o PLANO e os PRDs.**
 
@@ -9,7 +11,7 @@ Conferido linha por linha na página `docs/permissoes/quem-pode-o-que.html`. A c
 | Perfil (valor gravado) | Quem é | Quantas pessoas hoje | Usa mais no | Vê quais obras |
 |---|---|---|---|---|
 | socio | a sócia engenheira e o sócio: tocam as obras e cuidam das contas | 2 | computador e celular | **todas**, porque comparam obras (Faturamento, Gestão, conflito de prestador) e só eles preparam obra nova |
-| auxiliar | lança o diário no canteiro | 1 | celular | as obras liberadas para ele, menos as Em preparação |
+| auxiliar (na tela: **Equipe**) | encarregado, auxiliar, quem cuida de compras ou de custos. Cada pessoa recebe os módulos que o sócio marcar (16/12/2026) | 0 hoje | celular | as obras liberadas para ele, menos as Em preparação |
 | cliente | dono da reforma: acompanha a obra dele | 1 por obra | celular | só a dele, e só depois que ela sai da preparação |
 
 Os perfis do curso (admin_master, gerente, usuario) foram trocados de propósito: `socio` faz o papel de admin_master (são dois, e os dois cuidam das contas), `auxiliar` é o usuario e `cliente` é o perfil a mais que o plano pede. Não existe gerente: hoje ninguém fica entre o sócio e o auxiliar. Decidido em 15/11/2026.
@@ -36,6 +38,7 @@ Regras que valem para todo o app:
 | só os dele | só no que ele mesmo criou | a tabela guarda quem criou (`created_by`), e ninguém troca o dono depois |
 | só da equipe dele | não usado neste app | — |
 | só ver | lê, não mexe | nada |
+| com o módulo | só a Equipe que tem o módulo marcado pelo sócio (Medições, Custos da obra, Compras), nas obras liberadas para ela | `tenho_modulo()` na regra do banco |
 | · | não pode, e não vê o botão | nada |
 | ninguém | nem o sócio: o banco escreve sozinho | um gatilho ou uma função do banco |
 
@@ -94,26 +97,26 @@ Regras que valem para todo o app:
 | Orçamento | Publicar para o cliente · Hoje sem efeito: o cliente não vê o orçamento | pode | · | · |
 | Custo de mão de obra e margem | Ver | pode | · | · |
 | Custo de mão de obra e margem | Criar, editar e apagar | pode | · | · |
-| Medições | Ver a tela · O cliente recebe o PDF, não abre a tela | pode | · | · |
-| Medições | Gerar e editar · Só Rascunho | pode | · | · |
+| Medições | Ver a tela · O cliente recebe o PDF, não abre a tela | pode | com o módulo | · |
+| Medições | Gerar e editar · Só Rascunho | pode | com o módulo | · |
 | Medições | Apagar · Só Rascunho | pode | · | · |
-| Medições | Fechar · Trava o que foi medido | pode | · | · |
-| Medições | Marcar como paga | pode | · | · |
-| Medições | Exportar em PDF | pode | · | · |
-| Medições | Disponibilizar o PDF ao cliente | pode | · | · |
+| Medições | Fechar · Trava o que foi medido | pode | com o módulo | · |
+| Medições | Marcar como paga | pode | com o módulo | · |
+| Medições | Exportar em PDF | pode | com o módulo | · |
+| Medições | Disponibilizar o PDF ao cliente | pode | com o módulo | · |
 | Medições | Ver o PDF disponibilizado | pode | · | só ver |
 | Pagamentos (evolução financeira da obra) | Ver quanto já pagou, quanto falta e o próximo pagamento com data | pode | · | só ver |
 | Pagamentos | Agendar a data de um pagamento | pode | · | · |
 | Pagamentos | Ver as contas a receber de todas as obras · A obra de demonstração não entra | pode | · | · |
 | Evolução da obra (físico-financeiro) | Ver o previsto × executado mês a mês, em valor e em % · Cliente: só diários aprovados | pode | · | só ver |
 | Evolução da obra | Ver o gasto lançado contra o estudo de viabilidade, com estouro ou economia projetados | pode | · | · |
-| Compras (cotações) | Ver · Cliente só depois de enviada a ele, com os preços dos fornecedores | pode | · | só ver |
-| Compras | Criar, editar e apagar · Apagar só Em cotação | pode | · | · |
-| Compras | Enviar ao cliente e marcar comprado | pode | · | · |
+| Compras (cotações) | Ver · Cliente só depois de enviada a ele, com os preços dos fornecedores | pode | com o módulo | só ver |
+| Compras | Criar, editar e apagar · Apagar só Em cotação | pode | com o módulo | · |
+| Compras | Enviar ao cliente e marcar comprado | pode | com o módulo | · |
 | Compras | Comentar a escolha · Cliente só em Aguardando cliente ou Escolhido | pode | · | pode |
 | Compras | Editar ou apagar comentário · Fica no histórico | pode | ninguém | ninguém |
-| Custos e Financeiro da obra | Ver | pode | · | · |
-| Custos e Financeiro da obra | Criar, editar e apagar custos | pode | · | · |
+| Custos e Financeiro da obra | Ver | pode | com o módulo | · |
+| Custos e Financeiro da obra | Criar, editar e apagar custos | pode | com o módulo | · |
 | Faturamento, Gestão de Obras e quadro de Serviços | Ver (juntam várias obras) | pode | · | · |
 | Tarefas | Ver | pode | · | · |
 | Tarefas | Criar, editar, concluir e apagar | pode | · | · |

@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { Carregando, Icon, Titulo, useAviso, useCarregar, useOcupado } from '../components'
 import { cpfDoEmail, formatarCpf, loginVisivel } from '../lib/cpf'
 import { excluirUsuario, listarUsuarios, salvarUsuario, trocarSenhaDeUsuario } from '../lib/dados'
-import { TELAS, telasConfiguraveis } from '../lib/menus'
+import { MODULOS_EQUIPE, LISTA_MODULOS, TELAS, telasConfiguraveis } from '../lib/menus'
 import { useObra } from '../lib/ObraContext'
 import { ROLES, ROTULO_ROLE, SENHA_MINIMA } from '../lib/usuarios'
 
-const VAZIO = { nome: '', cpf: '', senha: '', role: 'cliente', situacao: 'ativo', obras: [], telas_bloqueadas: [] }
+const VAZIO = { nome: '', cpf: '', senha: '', role: 'cliente', situacao: 'ativo', obras: [], telas_bloqueadas: [], modulos: [] }
 const ENDERECO_DO_APP = 'https://mpa-gestao-de-obra.vercel.app'
+const NOMES_MODULOS = (lista) => LISTA_MODULOS.filter((m) => lista.includes(m)).map((m) => MODULOS_EQUIPE[m].rotulo).join(', ')
 
 // Quem entra no app, em quais obras e em quais telas. Só sócios veem esta tela.
 // Acesso novo: nome, CPF e senha provisória; a pessoa entra com o CPF (não existe cadastro aberto).
@@ -20,7 +21,7 @@ export function Usuarios({ usuario: eu }) {
   const ordem = (u) => (u.role === 'pendente' ? 0 : u.situacao === 'bloqueado' ? 2 : 1)
   const lista = [...(estado.data ?? [])].sort((a, b) => ordem(a) - ordem(b) || a.nome.localeCompare(b.nome))
   const codigos = (ids) => ids.map((id) => obras.find((o) => o.id === id)?.codigo).filter(Boolean).join(', ')
-  const editar = (u) => { setRecado(null); setEditando({ ...u, role: u.role === 'pendente' ? 'cliente' : u.role, situacao: u.situacao === 'bloqueado' ? 'bloqueado' : 'ativo', obras: u.obras ?? [] }) }
+  const editar = (u) => { setRecado(null); setEditando({ ...u, role: u.role === 'pendente' ? 'cliente' : u.role, situacao: u.situacao === 'bloqueado' ? 'bloqueado' : 'ativo', obras: u.obras ?? [], modulos: u.modulos ?? [] }) }
   const novo = () => { setRecado(null); setEditando(editando ? null : VAZIO) }
   return (
     <>
@@ -50,7 +51,7 @@ export function Usuarios({ usuario: eu }) {
               if (d.id) return avisar('Acesso salvo.')
               setRecado({
                 nome: d.nome,
-                texto: `Olá, ${d.nome.split(' ')[0]}! Seu acesso ao app da MPA Building:\n${ENDERECO_DO_APP}\nCPF: ${formatarCpf(d.cpf)}\nSenha: ${d.senha}\nNo primeiro acesso, troque a senha em "Meu perfil".`,
+                texto: `Olá, ${d.nome.split(' ')[0]}! Seu acesso ao Gestão MPA:\n${ENDERECO_DO_APP}\nCPF: ${formatarCpf(d.cpf)}\nSenha: ${d.senha}\nNo primeiro acesso, troque a senha em "Meu perfil".`,
               })
             }}
             onSenhaTrocada={() => avisar('Senha trocada. Avise a pessoa sobre a senha nova.')}
@@ -70,7 +71,8 @@ export function Usuarios({ usuario: eu }) {
                   <span className={`tag ${u.role === 'pendente' ? 'amber' : 'slate'}`}>{ROTULO_ROLE[u.role]}</span>
                   {u.situacao === 'bloqueado' && <span className="tag solid-red">Bloqueado</span>}
                   {u.role === 'socio' ? <span className="tag slate">Todas as obras</span> : u.obras.length > 0 && <span className="tag slate">{codigos(u.obras)}</span>}
-                  {u.telas_bloqueadas.length > 0 && <span className="tag amber">{u.telas_bloqueadas.length === 1 ? '1 tela bloqueada' : `${u.telas_bloqueadas.length} telas bloqueadas`}</span>}
+                  {u.role === 'auxiliar' && <span className={`tag ${(u.modulos ?? []).length ? 'slate' : 'amber'}`}>{(u.modulos ?? []).length ? NOMES_MODULOS(u.modulos) : 'Nenhum módulo'}</span>}
+                  {u.role !== 'auxiliar' && u.telas_bloqueadas.length > 0 && <span className="tag amber">{u.telas_bloqueadas.length === 1 ? '1 tela bloqueada' : `${u.telas_bloqueadas.length} telas bloqueadas`}</span>}
                 </span>
               </span>
               <button className="btn" onClick={() => editar(u)}>{u.role === 'pendente' ? 'Liberar' : 'Editar'}</button>
@@ -95,7 +97,8 @@ function FormUsuario({ inicial, obras, eu, onSalvo, onCancelar, onSenhaTrocada, 
   const souEu = inicial.id === eu.id
   const muda = (c) => (e) => setD({ ...d, [c]: e.target.value })
   // Trocar de perfil zera os bloqueios: as telas de um perfil não valem para o outro.
-  const mudaPerfil = (e) => setD({ ...d, role: e.target.value, telas_bloqueadas: [] })
+  // Equipe começa só com o Diário marcado; o sócio marca o resto.
+  const mudaPerfil = (e) => setD({ ...d, role: e.target.value, telas_bloqueadas: [], modulos: e.target.value === 'auxiliar' ? ['diario'] : [] })
   const alternar = (lista, valor) => (lista.includes(valor) ? lista.filter((x) => x !== valor) : [...lista, valor])
   const salvar = async (e) => {
     e.preventDefault()
@@ -170,19 +173,34 @@ function FormUsuario({ inicial, obras, eu, onSalvo, onCancelar, onSenhaTrocada, 
         </fieldset>
       )}
 
-      <fieldset className="full form-grupo" disabled={souEu}>
-        <legend className="label">Telas que pode acessar</legend>
-        <p className="form-nota">As opções são as do perfil {ROTULO_ROLE[d.role]}. Para dar mais acesso, troque o perfil.</p>
-        <div className="equipe-grid">
-          {telasConfiguraveis(d.role).map((t) => (
-            <label key={t} className="check">
-              <input type="checkbox" checked={!d.telas_bloqueadas.includes(t)}
-                onChange={() => setD({ ...d, telas_bloqueadas: alternar(d.telas_bloqueadas, t) })} />
-              <span>{TELAS[t].titulo}</span>
+      {d.role === 'auxiliar' ? (
+        <fieldset className="full form-grupo" disabled={souEu}>
+          <legend className="label">Módulos que pode usar</legend>
+          <p className="form-nota">Marque só o que esta pessoa precisa. Ela vê esses módulos apenas nas obras marcadas acima.</p>
+          {LISTA_MODULOS.map((m) => (
+            <label key={m} className="check">
+              <input type="checkbox" checked={(d.modulos ?? []).includes(m)}
+                onChange={() => setD({ ...d, modulos: alternar(d.modulos ?? [], m) })} />
+              <span><strong>{MODULOS_EQUIPE[m].rotulo}</strong>: {MODULOS_EQUIPE[m].explica}</span>
             </label>
           ))}
-        </div>
-      </fieldset>
+          {erros.modulos && <span className="acesso-erro">{erros.modulos}</span>}
+        </fieldset>
+      ) : (
+      <fieldset className="full form-grupo" disabled={souEu}>
+          <legend className="label">Telas que pode acessar</legend>
+          <p className="form-nota">As opções são as do perfil {ROTULO_ROLE[d.role]}. Para dar mais acesso, troque o perfil.</p>
+          <div className="equipe-grid">
+            {telasConfiguraveis(d.role).map((t) => (
+              <label key={t} className="check">
+                <input type="checkbox" checked={!d.telas_bloqueadas.includes(t)}
+                  onChange={() => setD({ ...d, telas_bloqueadas: alternar(d.telas_bloqueadas, t) })} />
+                <span>{TELAS[t].titulo}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       {falha && <p className="acesso-erro full" role="alert">{falha}</p>}
       <button type="button" className="btn" onClick={onCancelar}>Cancelar</button>

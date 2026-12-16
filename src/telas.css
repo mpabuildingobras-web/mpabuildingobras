@@ -1441,3 +1441,141 @@ button.tg-l { cursor: pointer; }
   .tg-cab .tg-nome { display: flex; }
 }
 @media (max-width: 640px) { .tg { --nome: 160px; } }
+
+/* ---------- Visual de 16/12/2026 (Gestão MPA): claro e alto padrão, no modelo enviado pela sócia.
+   Menu lateral branco com o logo preto; pesos mais leves; preto só no cartão principal e no botão
+   principal; vermelho da MPA só no item ativo, na marca e no que está atrasado.
+   Só aparência: nenhuma regra de quem vê o quê mora aqui. Vem por último para valer sobre o resto. ---------- */
+:root {
+  --paper: #F6F6F4;
+  --raio: 16px;
+  --raio-btn: 10px;
+  --borda-cartao: #ECECE9;
+  --sombra-cartao: 0 1px 2px rgba(22, 22, 22, .03);
+  --marca-tint: #FCEBEB;
+  --marca-ink: #8E1414;
+}
+body { background: var(--paper); }
+
+/* Títulos e números: peso médio, sem aperto */
+h1, h2, h3 { font-weight: 600; letter-spacing: -.015em; }
+.page-title h1, .pagina h1 { font-weight: 600; letter-spacing: -.02em; }
+.stat .n, .n.money, .stat .n.money, .numeros-dia b, .dash-kpi b, .etapa-pct, .dash-anel-n { font-weight: 600; letter-spacing: -.02em; }
+.item-title, .etapa-nome, .g-nome, .dash-obra-nome { font-weight: 600; }
+.section-head .label, .grupo .label, .acesso-cartao-topo, .page-title .label { font-weight: 600; color: #8A8A86; }
+
+/* Cartões: linha fina, quase sem sombra */
+.panel, .stats, .acesso-cartao, .gantt, .item, .tarefa, .etapa, .dash-obra, .lista-mais button, .numeros-dia {
+  border-color: var(--borda-cartao); box-shadow: var(--sombra-cartao);
+}
+button.item:hover, .dash-obra:hover { transform: none; box-shadow: 0 4px 16px rgba(22, 22, 22, .06); }
+
+/* Botões e selos */
+.btn, .btn-mono, .seg button { font-weight: 600; }
+.btn { border-color: #D6D6D2; }
+.btn-primary { border-color: var(--acao); }
+.tag { font-weight: 600; }
+.tag.solid-red { background: var(--marca-tint); color: var(--marca-ink); border: 0; }
+
+/* Barras: finas, em grafite */
+.bar { height: 6px; background: #ECECE9; }
+.bar.big { height: 10px; }
+
+/* Topo */
+.topo { background: rgba(246, 246, 244, .9); }
+@media (min-width: 900px) {
+  .avatar { background: #ECECE9; color: var(--ink); border-radius: 50%; font-weight: 600; }
+  .topo-usuario-nome strong { font-weight: 600; }
+}
+
+/* Menu lateral claro com o logo preto (computador) */
+@media (min-width: 900px) {
+  .sidebar { background: var(--white); border-right: 1px solid var(--borda-cartao); padding: 26px 14px 18px; }
+  .marca { padding: 4px 10px 22px; border-bottom: 0; margin-bottom: 6px; }
+  .marca-logo { max-width: 190px; }
+  .side-nav .sep { color: #A3A39F; }
+  .side-link { color: #5B5B58; font-weight: 500; font-size: 15px; min-height: 42px; }
+  .side-link svg { color: #8A8A86; }
+  .side-link:hover { background: var(--paper); color: var(--ink); }
+  .side-link:hover svg { color: var(--ink); }
+  .side-link[aria-current="page"] { background: var(--marca-tint); color: var(--marca-ink); font-weight: 600; }
+  .side-link[aria-current="page"] svg { color: var(--marca); }
+  .side-usuario { border-top: 1px solid var(--borda-cartao); }
+  .side-sair { color: #6B6B68; font-weight: 500; }
+  .side-sair:hover { background: var(--paper); color: var(--ink); }
+  .sidebar::-webkit-scrollbar-thumb { background: #DDDDD9; }
+}
+
+/* Barra de baixo (celular): branca, com linha fina; item ativo em vermelho claro */
+.tabbar { background: var(--white); border: 1px solid var(--borda-cartao); box-shadow: 0 8px 24px rgba(22, 22, 22, .10); }
+.tab { color: #77776F; }
+.tab[aria-current="page"] { background: var(--marca-tint); color: var(--marca-ink); }
+.lista-mais svg { background: var(--paper); }
+
+/* Entrada */
+.acesso { background: var(--paper); }
+.acesso-btn { font-weight: 600; }
+
+/* Início do sócio: título, quatro números (o primeiro em grafite) e as obras com a foto de capa */
+.dash-cab { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.dash-cab h1 { margin: 0; font-size: 28px; }
+.dash-cab p { margin: 4px 0 0; color: var(--slate); font-size: 14px; }
+.dash-numeros { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dash-numero {
+  background: var(--white); border: 1px solid var(--borda-cartao); border-radius: var(--raio);
+  padding: 14px 16px; display: grid; gap: 4px; align-content: start;
+}
+.dash-numero > span:first-child { font-size: 13px; color: var(--slate); }
+.dash-numero b { font-size: 28px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
+.dash-numero small { font-size: 12.5px; color: #8A8A86; }
+.dash-numero small.c-red { color: var(--red-ink); }
+.dash-numero .bar { margin: 4px 0 2px; }
+.dash-numero.escuro { background: var(--ink); border-color: var(--ink); color: var(--white); }
+.dash-numero.escuro > span:first-child, .dash-numero.escuro small { color: rgba(255, 255, 255, .62); }
+.dash-numero.escuro .bar { background: rgba(255, 255, 255, .16); }
+.dash-numero.escuro .bar > i { background: #F09595; }
+.dash-secao { display: flex; justify-content: space-between; align-items: center; grid-column: 1 / -1; }
+.dash-secao h2 { margin: 0; font-size: 17px; }
+
+.dash-obra { padding: 0; gap: 0; overflow: hidden; border-radius: var(--raio); }
+.dash-obra > * { margin-left: 18px; margin-right: 18px; }
+.dash-obra > .dash-obra-capa { margin: 0; }
+.dash-obra-topo { margin-top: 16px; }
+.dash-obra-meio, .dash-obra-grade, .dash-obra-crono, .dash-sem { margin-top: 14px; }
+.dash-obra-acoes { margin-top: 14px; margin-bottom: 18px; }
+.dash-obra-capa {
+  display: flex; align-items: center; justify-content: center; height: 150px;
+  background: #EEEEEB; color: #B5B5B0;
+}
+.dash-obra-capa img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dash-obra-nome { font-size: 17px; }
+.dash-anel .feito { stroke: var(--ink); }
+
+.dash-atencao h2 { font-weight: 600; }
+
+/* Início do cliente: a foto de capa da obra no topo, com o texto por cima */
+.dash-hero { background: var(--ink); }
+.dash-hero::after { content: none; }
+.dash-hero h1 { font-weight: 600; }
+.dash-hero-capa.com-foto { padding: 0; min-height: 240px; display: flex; align-items: flex-end; }
+.dash-hero-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dash-hero-capa.com-foto::before {
+  content: ""; position: absolute; inset: 0; z-index: 1;
+  background: linear-gradient(180deg, rgba(14, 12, 15, .05) 30%, rgba(14, 12, 15, .72) 100%);
+}
+.dash-hero-capa.com-foto .dash-hero-texto { position: relative; z-index: 2; padding: 22px 20px 20px; }
+
+@media (min-width: 700px) {
+  .dash-numeros { grid-template-columns: repeat(4, 1fr); }
+}
+@media (min-width: 900px) {
+  .dash-cab h1 { font-size: 32px; }
+  .dash-obra-capa { height: 170px; }
+  .dash-hero-capa.com-foto { min-height: 320px; }
+  .dash-hero-capa.com-foto .dash-hero-texto { padding: 30px; }
+}
+/* Obras (16/12/2026): cada obra um quadro com a foto de capa; três por linha em tela larga. */
+.obra-card-foto { height: 180px; background: #EEEEEB; color: #B5B5B0; }
+.obra-card .tag { background: rgba(255, 255, 255, .92); }
+.ficha-capa { background: #EEEEEB; color: #B5B5B0; }
+@media (min-width: 1300px) { .obras-grade { grid-template-columns: repeat(3, 1fr); } }

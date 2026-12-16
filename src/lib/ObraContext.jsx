@@ -21,7 +21,7 @@ export function ObraProvider({ usuario, children }) {
   const [tentativa, setTentativa] = useState(0)
 
   useEffect(() => {
-    definirPerfil(usuario.role, usuario.nome)
+    definirPerfil(usuario.role, usuario.nome, usuario.modulos ?? [])
     listarObras(usuario.role, usuario.id).then(({ data, erro: falhou }) => {
       if (falhou) { setErro(falhou); return }
       const id = escolherObraInicial(data, lerGuardada(usuario.id))

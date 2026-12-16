@@ -18,7 +18,8 @@
     "só os dele",
     "só ver",
     "·",
-    "ninguém"
+    "ninguém",
+    "com o módulo"
   ],
   "acoes": {
     "obra.ver": {
@@ -485,18 +486,20 @@
       "acao": "Ver a tela de medições",
       "condicao": "O cliente recebe o PDF, não abre a tela",
       "socio": "pode",
-      "auxiliar": "·",
+      "auxiliar": "com o módulo",
       "cliente": "·",
-      "sensivel": true
+      "sensivel": true,
+      "modulo": "medicoes"
     },
     "medicoes.gerar": {
       "assunto": "Medições",
       "acao": "Gerar e editar",
       "condicao": "Só Rascunho",
       "socio": "pode",
-      "auxiliar": "·",
+      "auxiliar": "com o módulo",
       "cliente": "·",
-      "sensivel": true
+      "sensivel": true,
+      "modulo": "medicoes"
     },
     "medicoes.apagar": {
       "assunto": "Medições",
@@ -512,36 +515,40 @@
       "acao": "Fechar",
       "condicao": "Trava o que foi medido",
       "socio": "pode",
-      "auxiliar": "·",
+      "auxiliar": "com o módulo",
       "cliente": "·",
-      "sensivel": true
+      "sensivel": true,
+      "modulo": "medicoes"
     },
     "medicoes.marcar_paga": {
       "assunto": "Medições",
       "acao": "Marcar como paga",
       "condicao": null,
       "socio": "pode",
-      "auxiliar": "·",
+      "auxiliar": "com o módulo",
       "cliente": "·",
-      "sensivel": true
+      "sensivel": true,
+      "modulo": "medicoes"
     },
     "medicoes.exportar": {
       "assunto": "Medições",
       "acao": "Exportar em PDF",
       "condicao": null,
       "socio": "pode",
-      "auxiliar": "·",
+      "auxiliar": "com o módulo",
       "cliente": "·",
-      "sensivel": true
+      "sensivel": true,
+      "modulo": "medicoes"
     },
     "medicoes.disponibilizar": {
       "assunto": "Medições",
       "acao": "Disponibilizar o PDF ao cliente",
       "condicao": null,
       "socio": "pode",
-      "auxiliar": "·",
+      "auxiliar": "com o módulo",
       "cliente": "·",
-      "sensivel": true
+      "sensivel": true,
+      "modulo": "medicoes"
     },
     "medicoes.ver_pdf": {
       "assunto": "Medições",
@@ -602,27 +609,30 @@
       "acao": "Ver as cotações",
       "condicao": "Cliente só depois de enviada a ele, com os preços dos fornecedores",
       "socio": "pode",
-      "auxiliar": "·",
+      "auxiliar": "com o módulo",
       "cliente": "só ver",
-      "sensivel": true
+      "sensivel": true,
+      "modulo": "compras"
     },
     "compras.editar": {
       "assunto": "Compras (cotações)",
       "acao": "Criar, editar e apagar",
       "condicao": "Apagar só Em cotação",
       "socio": "pode",
-      "auxiliar": "·",
+      "auxiliar": "com o módulo",
       "cliente": "·",
-      "sensivel": true
+      "sensivel": true,
+      "modulo": "compras"
     },
     "compras.enviar": {
       "assunto": "Compras (cotações)",
       "acao": "Enviar ao cliente e marcar comprado",
       "condicao": null,
       "socio": "pode",
-      "auxiliar": "·",
+      "auxiliar": "com o módulo",
       "cliente": "·",
-      "sensivel": true
+      "sensivel": true,
+      "modulo": "compras"
     },
     "compras.comentar": {
       "assunto": "Compras (cotações)",
@@ -647,18 +657,20 @@
       "acao": "Ver",
       "condicao": null,
       "socio": "pode",
-      "auxiliar": "·",
+      "auxiliar": "com o módulo",
       "cliente": "·",
-      "sensivel": true
+      "sensivel": true,
+      "modulo": "custos"
     },
     "financeiro.editar": {
       "assunto": "Custos e Financeiro da obra",
       "acao": "Criar, editar e apagar custos",
       "condicao": null,
       "socio": "pode",
-      "auxiliar": "·",
+      "auxiliar": "com o módulo",
       "cliente": "·",
-      "sensivel": true
+      "sensivel": true,
+      "modulo": "custos"
     },
     "entre_obras.ver": {
       "assunto": "Faturamento, Gestão de Obras e quadro de Serviços",

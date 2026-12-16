@@ -16,6 +16,8 @@ export function pode(chave, usuario, donoId) {
   const valor = acao[usuario.perfil]
   if (valor === 'pode' || valor === 'só ver') return true
   if (valor === 'só os dele') return donoId != null && donoId === usuario.id
+  // Equipe: só quem tem o módulo da ação marcado pelo sócio (o banco confere em tenho_modulo()).
+  if (valor === 'com o módulo') return usuario.perfil === 'auxiliar' && (usuario.modulos ?? []).includes(acao.modulo)
   return false // '·' e 'ninguém'
 }
 
