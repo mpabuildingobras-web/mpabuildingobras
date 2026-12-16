@@ -136,6 +136,7 @@ function FormCusto({ pessoas, onSalvo }) {
             {pessoas.map((p) => <option key={p.id} value={p.id}>{p.nome}{p.funcao ? `, ${p.funcao}` : ''}</option>)}
           </select>
           {pessoas.length === 0 && <span className="form-nota">Cadastre a equipe em Contratados para escolher aqui.</span>}
+          {d.contratado_id && <span className="form-nota">Este pagamento vai para Contas a pagar no Gestão MPA. Pago lá ou aqui, fica pago nos dois.</span>}
         </div>
       )}
       <div className="field"><label className="label" htmlFor="k-valor">Valor (R$)</label>
