@@ -64,7 +64,8 @@ function exemplo() {
   const metas_parametros = [{ id: 1, diaria: 150, dias_semana: 5, semanas_mes: 4.33, diaristas: 2, duracao_meses: 3, empreitadas: 0, multiplicador: 1.5,
     materiais: 40000, honorario: 0.1, outros_custos: 3000, imposto: 0.155, lucro_desejado: 5000, reserva_meses: 3, capacidade: 3, saldo_inicial: 20000 }]
   obra.data_inicio = '2026-10-01'; obra.data_entrega = '2027-03-31'
-  return { metas, metas_dividas: [divida], metas_parametros, metas_meses: [{ mes: '2027-06-01', obras_ativas: 3 }],
+  const metas_estimativas = [{ id: novoId(), descricao: 'Combustível (média)', valor_mensal: 1500, created_at: agora() }]
+  return { metas, metas_dividas: [divida], metas_parametros, metas_estimativas, metas_meses: [{ mes: '2027-06-01', obras_ativas: 3 }],
     categorias, centros_custo: centros, contatos, contas_bancarias: [conta], recorrencias: [fixa], lancamentos, obras: [obra], empresa: [],
     com_clientes, com_historico, com_retornos, com_parceiros: [], agenda }
 }

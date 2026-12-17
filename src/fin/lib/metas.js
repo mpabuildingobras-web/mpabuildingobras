@@ -80,6 +80,14 @@ export function fixosPorCategoria(recorrencias, centros, categorias, mes, lancam
   return [...grupos.values()].sort((a, b) => b.total - a.total)
 }
 
+// Estimativas (17/12/2026): custo que varia (ex.: combustível) como média por mês, só para as metas.
+export const somaEstimativas = (estimativas = []) => arred(estimativas.reduce((s, x) => s + num(x.valor_mensal), 0))
+export function faltaNaEstimativa(x) {
+  if (!String(x.descricao ?? '').trim()) return 'Escreva o que é (ex.: Combustível).'
+  if (!(num(x.valor_mensal) > 0)) return 'Coloque o valor médio por mês.'
+  return null
+}
+
 // ---------- Obras ativas no mês: pelas datas da obra; o ajuste manual do mês manda ----------
 export function obrasAtivasDoMes(obras, mes) {
   const ini = `${mes}-01`
@@ -103,7 +111,7 @@ export function realDoMes(lancamentos, centros, mes) {
 // ---------- Fluxo de caixa do ano ----------
 // Mês que já passou: vale o real. Mês de hoje e os que vêm: vale o previsto (o real do mês de hoje
 // aparece ao lado, para acompanhar). Caixa acumulado = saldo inicial + resultado de cada mês.
-export function fluxoDoAno(ano, { parametros: p, obras, recorrencias, centros, lancamentos, meses = [] }, hoje) {
+export function fluxoDoAno(ano, { parametros: p, obras, recorrencias, centros, lancamentos, meses = [], estimativas = [] }, hoje) {
   const mesHoje = mesDe(hoje)
   const ajuste = new Map(meses.map((m) => [String(m.mes).slice(0, 7), m.obras_ativas]))
   let caixa = num(p.saldo_inicial)
@@ -112,7 +120,7 @@ export function fluxoDoAno(ano, { parametros: p, obras, recorrencias, centros, l
     const automatico = obrasAtivasDoMes(obras, mes)
     const manual = ajuste.get(mes)
     const ativas = manual != null ? num(manual) : automatico
-    const fixo = custoFixoDoMes(recorrencias, centros, mes, lancamentos)
+    const fixo = arred(custoFixoDoMes(recorrencias, centros, mes, lancamentos) + somaEstimativas(estimativas))
     const e = equilibrio(p, fixo)
     const entradas = div(ativas * e.receita, num(p.duracao_meses))
     const custoObras = div(ativas * (e.totalMO + num(p.outros_custos)), num(p.duracao_meses))

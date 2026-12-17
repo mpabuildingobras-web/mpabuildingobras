@@ -5,10 +5,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { COR_TIPO_LANCAMENTO, Campo, CartaoValor, Folha, Icon, Topo, useAviso, useOcupado } from '../components'
 import { useDados } from '../lib/DadosContext'
-import { ajustarMes, carregarMetas, excluirDivida, excluirMeta, salvarDivida, salvarMeta, salvarParametros } from '../lib/dados'
+import { ajustarMes, carregarMetas, excluirDivida, excluirEstimativa, excluirMeta, salvarDivida, salvarEstimativa, salvarMeta, salvarParametros } from '../lib/dados'
 import { reais, valorDigitado, mostrarValor } from '../lib/formato'
 import {
-  PRAZOS, equilibrio, mediaReal, sugestaoCaixaSaudavel, fixosPorCategoria, fluxoDoAno, metasComSituacao, resumoDasMetas, situacaoDaDivida,
+  PRAZOS, somaEstimativas, equilibrio, mediaReal, sugestaoCaixaSaudavel, fixosPorCategoria, fluxoDoAno, metasComSituacao, resumoDasMetas, situacaoDaDivida,
 } from '../lib/metas'
 import { Acoes } from './formularios'
 
@@ -259,7 +259,7 @@ function AbaFluxo({ m, hoje, recarregar, aviso }) {
   const { dados } = useDados()
   const [ano, setAno] = useState(() => anoPadrao(hoje))
   const f = fluxoDoAno(ano, { parametros: m.parametros, obras: m.obras, recorrencias: dados.recorrencias, centros: dados.centros_custo,
-    lancamentos: dados.lancamentos, meses: m.meses }, hoje)
+    lancamentos: dados.lancamentos, meses: m.meses, estimativas: m.estimativas }, hoje)
   const [, rodar] = useOcupado()
   const ajustar = (mes, valor) => rodar(async () => {
     const r = await ajustarMes(mes, valor)
@@ -518,7 +518,10 @@ function AbaEquilibrio({ m, hoje, recarregar, aviso }) {
   const tipos = Object.fromEntries(SECOES.flatMap(([, cs]) => cs.map(([c, , t]) => [c, t])))
   const p = { ...m.parametros, ...Object.fromEntries(Object.entries(texto).map(([c, t]) => [c, daTela(tipos[c], t)])) }
   const porCategoria = fixosPorCategoria(dados.recorrencias, dados.centros_custo, dados.categorias, mes, dados.lancamentos)
-  const fixo = porCategoria.reduce((s, g) => s + g.total, 0)
+  const fixoContas = porCategoria.reduce((s, g) => s + g.total, 0)
+  const estimado = somaEstimativas(m.estimativas)
+  const fixo = fixoContas + estimado
+  const [folhaEst, setFolhaEst] = useState(null)
   const e = equilibrio(Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v === '' ? 0 : v])), fixo)
   const mudou = Object.keys(texto).some((c) => p[c] !== Number(m.parametros[c]))
   const pNum = Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v === '' ? 0 : v]))
@@ -569,6 +572,31 @@ function AbaEquilibrio({ m, hoje, recarregar, aviso }) {
         </section>
 
         <div className="mt-coluna">
+          <section className="f-w mt-bloco mt-fixos">
+            <h3>Custos fixos por mês</h3>
+            <h4 className="mt-sub-tit">Despesas fixas do Financeiro <b>{reais(fixoContas)}</b></h4>
+            <p className="mt-explica">As contas a pagar fixas deste mês (fora das obras). Para mudar, edite a conta em Financeiro › A pagar.</p>
+            {porCategoria.length === 0 && <p className="f-vazio-linha">Nenhuma despesa fixa da empresa neste mês.</p>}
+            {porCategoria.map((g) => (
+              <details key={g.categoria} className="mt-cat">
+                <summary><span>{g.categoria}</span><b>{reais(g.total)}</b></summary>
+                {g.itens.map((r) => <Linha key={r.id} n={r.descricao} v={reais(r.valor)} />)}
+              </details>
+            ))}
+
+            <h4 className="mt-sub-tit mt-est-cab">Estimativas (só para as metas) <b>{reais(estimado)}</b></h4>
+            <p className="mt-explica">Custo que varia, como combustível: coloque uma média por mês. Não vira conta a pagar; continue lançando o gasto de verdade no Financeiro.</p>
+            {m.estimativas.length === 0 && <p className="f-vazio-linha">Nenhuma estimativa.</p>}
+            {m.estimativas.map((x) => (
+              <button key={x.id} className="mt-est" onClick={() => setFolhaEst({ item: x })}>
+                <span>{x.descricao}</span><b>{reais(x.valor_mensal)}</b>
+              </button>
+            ))}
+            <button className="f-btn mt-est-novo" onClick={() => setFolhaEst({})}><Icon nome="mais" tamanho={18} /> Nova estimativa</button>
+            <Linha n="Total por mês" v={reais(fixo)} forte />
+          </section>
+          {folhaEst && <FormEstimativa item={folhaEst.item} onFechar={() => setFolhaEst(null)}
+            onSalvou={() => { setFolhaEst(null); recarregar() }} aviso={aviso} />}
           <section className="f-w mt-bloco mt-sugestao">
             <h3>Sugestão para caixa saudável</h3>
             {!sug || sug.moSaudavel == null ? <p className="f-vazio-linha">Preencha a capacidade, a duração e o multiplicador para ver a sugestão.</p> : (
@@ -630,18 +658,6 @@ function AbaEquilibrio({ m, hoje, recarregar, aviso }) {
             <Linha n="Reserva de caixa alvo" v={reais(e.reservaAlvo)} />
             <Linha n="Meses para formar a reserva" v={num1(e.mesesReserva)} />
           </section>
-          <section className="f-w mt-bloco">
-            <h3>Custos fixos deste mês</h3>
-            <p className="mt-explica">Vêm das contas a pagar fixas deste mês no Financeiro (fora das obras). Para mudar, edite a conta em Financeiro › A pagar.</p>
-            {porCategoria.length === 0 && <p className="f-vazio-linha">Nenhuma conta fixa da empresa neste mês.</p>}
-            {porCategoria.map((g) => (
-              <details key={g.categoria} className="mt-cat">
-                <summary><span>{g.categoria}</span><b>{reais(g.total)}</b></summary>
-                {g.itens.map((r) => <Linha key={r.id} n={r.descricao} v={reais(r.valor)} />)}
-              </details>
-            ))}
-            {porCategoria.length > 0 && <Linha n="Total por mês" v={reais(fixo)} forte />}
-          </section>
         </div>
       </div>
     </>
@@ -650,4 +666,21 @@ function AbaEquilibrio({ m, hoje, recarregar, aviso }) {
 
 function Linha({ n, v, forte }) {
   return <div className={`mt-linha-valor${forte ? ' mt-forte' : ''}`}><span>{n}</span><b>{v}</b></div>
+}
+
+function FormEstimativa({ item, onFechar, onSalvou, aviso }) {
+  const [x, setX] = useState(() => item ?? { descricao: '', valor_mensal: '' })
+  const { ocupado, erro, salvar } = useSalvarAqui(onSalvou, aviso)
+  const enviar = (e) => { e.preventDefault(); salvar(() => salvarEstimativa(x), item ? 'Estimativa salva.' : 'Estimativa incluída.') }
+  return (
+    <Folha titulo={item ? 'Editar estimativa' : 'Nova estimativa'} onFechar={onFechar}>
+      <form className="f-form" onSubmit={enviar}>
+        <Campo rotulo="O que é"><input className="f-ipt" value={x.descricao} onChange={(e) => setX({ ...x, descricao: e.target.value })} placeholder="Ex.: Combustível" /></Campo>
+        <Campo rotulo="Média por mês"><CampoReais valor={x.valor_mensal} onMudar={(v) => setX({ ...x, valor_mensal: v })} /></Campo>
+        {erro && <p className="f-erro-geral" role="alert">{erro}</p>}
+        <Acoes ocupado={ocupado} onCancelar={onFechar} pergunta="Excluir esta estimativa?"
+          onExcluir={item ? () => salvar(() => excluirEstimativa(item.id), 'Estimativa excluída.') : null} />
+      </form>
+    </Folha>
+  )
 }

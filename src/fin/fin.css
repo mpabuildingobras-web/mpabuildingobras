@@ -609,3 +609,13 @@
   .f-raiz .mt-meta { flex-wrap: nowrap; align-items: flex-start; }
   .f-raiz .mt-selo { display: none; }
 }
+
+/* Custos fixos: despesas do Financeiro + estimativas (17/12/2026) */
+.f-raiz .mt-sub-tit { display: flex; justify-content: space-between; gap: 10px; margin: 6px 0 4px; font-size: 13.5px; font-weight: 600; }
+.f-raiz .mt-sub-tit b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.f-raiz .mt-est-cab { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.f-raiz .mt-est-novo { margin: 6px 0 10px; }
+.f-raiz .mt-est { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 0; border: 0; border-top: 1px solid var(--line-2);
+  background: none; font: inherit; font-size: 13.5px; color: inherit; cursor: pointer; text-align: left; }
+.f-raiz .mt-est b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.f-raiz .mt-est:hover span { text-decoration: underline; }

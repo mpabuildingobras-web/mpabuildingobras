@@ -459,5 +459,11 @@
     "p256dh",
     "auth",
     "created_at"
+  ],
+  "metas_estimativas": [
+    "id",
+    "descricao",
+    "valor_mensal",
+    "created_at"
   ]
 }

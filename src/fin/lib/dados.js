@@ -13,7 +13,7 @@ import { mesJaCriado, planoDeExclusao } from './parcelas.js'
 import { moverEtapa } from './funil.js'
 import { faltaNaTarefa } from './tarefas.js'
 import { camposDoCep, limparCep } from './cep.js'
-import { faltaNaDivida, faltaNaMeta } from './metas.js'
+import { faltaNaDivida, faltaNaEstimativa, faltaNaMeta } from './metas.js'
 
 const supabase = USAR_MOCK || !supabaseReal ? bancoDeTeste() : supabaseReal
 
@@ -261,12 +261,13 @@ export async function buscarCep(texto) {
 // ---------- Metas e caixa (17/12/2026: a planilha de metas da Manuela) ----------
 // Lê à parte (só a tela de Metas precisa). As obras vêm com as datas, para contar as ativas de cada mês.
 export async function carregarMetas() {
-  const [m, d, p, ms, o] = await Promise.all([
+  const [m, d, p, ms, o, es] = await Promise.all([
     supabase.from('metas').select('*').order('ordem').order('created_at'),
     supabase.from('metas_dividas').select('*').order('created_at'),
     supabase.from('metas_parametros').select('*').eq('id', 1).maybeSingle(),
     supabase.from('metas_meses').select('*').order('mes'),
     supabase.from('obras').select('id, nome, data_inicio, data_entrega, situacao, demonstracao').order('codigo'),
+    supabase.from('metas_estimativas').select('*').order('created_at'),
   ])
   // Para a média real das obras (sugestão do Equilíbrio): mão de obra paga e quem foi a cada dia.
   const [cu, di, eq] = await Promise.all([
@@ -274,11 +275,11 @@ export async function carregarMetas() {
     lerEmPedacos((de, ate) => supabase.from('diarios').select('id, obra_id').order('id').range(de, ate)),
     lerEmPedacos((de, ate) => supabase.from('diarios_equipe').select('id, obra_id').order('id').range(de, ate)),
   ])
-  const erro = [m, d, p, ms, o, cu, di, eq].find((r) => r.error)
+  const erro = [m, d, p, ms, o, es, cu, di, eq].find((r) => r.error)
   if (erro) return falha(traduzirErro(erro.error, 'carregar'))
   if (!p.data) return falha('Faltam os números do Equilíbrio no banco. Fale com quem cuida do app.')
   return ok({ metas: m.data, dividas: d.data, parametros: p.data, meses: ms.data, obras: (o.data ?? []).filter((x) => !x.demonstracao),
-    custosMO: cu.data ?? [], diarios: di.data ?? [], equipe: eq.data ?? [] })
+    estimativas: es.data ?? [], custosMO: cu.data ?? [], diarios: di.data ?? [], equipe: eq.data ?? [] })
 }
 
 export async function salvarMeta(meta) {
@@ -287,6 +288,13 @@ export async function salvarMeta(meta) {
   return gravar('metas', { ...meta, descricao: meta.descricao.trim(), ate: String(meta.ate ?? '').trim() || null })
 }
 export const excluirMeta = (id) => apagar('metas', id)
+
+export async function salvarEstimativa(x) {
+  const erro = faltaNaEstimativa(x)
+  if (erro) return falha(erro)
+  return gravar('metas_estimativas', { ...x, descricao: x.descricao.trim() })
+}
+export const excluirEstimativa = (id) => apagar('metas_estimativas', id)
 
 export async function salvarDivida(divida) {
   const erro = faltaNaDivida(divida)

@@ -1,6 +1,6 @@
 // Metas e caixa: as contas da planilha "Metas e fluxo financeiro" (17/12/2026). Os números esperados
 // são os que a própria planilha calcula com os números de exemplo abaixo (sem dado real de pessoa).
-import { mediaReal, sugestaoCaixaSaudavel, custoFixoDoMes, equilibrio, faltaNaDivida, faltaNaMeta, fixasDoMes, fluxoDoAno, metasComSituacao, obrasAtivasDoMes, realDoMes, resumoDasMetas, situacaoDaDivida } from '../src/fin/lib/metas.js'
+import { faltaNaEstimativa, somaEstimativas, mediaReal, sugestaoCaixaSaudavel, custoFixoDoMes, equilibrio, faltaNaDivida, faltaNaMeta, fixasDoMes, fluxoDoAno, metasComSituacao, obrasAtivasDoMes, realDoMes, resumoDasMetas, situacaoDaDivida } from '../src/fin/lib/metas.js'
 
 let ok = 0
 let tot = 0
@@ -117,6 +117,14 @@ const mr = mediaReal(obrasR, [{ obra_id: 'o1', categoria: 'Mão de obra', valor:
 conferir('média real: só obra concluída; diária = pago ÷ pessoa-dias; 2 por dia', [mr.obras, mr.diaria, mr.diaristas], [1, 150, 2])
 conferir('média real: dias por semana e duração', [Math.round(mr.diasSemana * 100) / 100, Math.round(mr.duracao * 10) / 10], [4.67, 3])
 conferir('sem obra concluída, sem média', mediaReal(obrasR.slice(1), [], [], []).obras, 0)
+
+// 7) Estimativas (custo que varia, como combustível): entram no custo fixo do previsto, não no real
+conferir('soma das estimativas', somaEstimativas([{ valor_mensal: 1500 }, { valor_mensal: '250.5' }]), 1750.5)
+const comEst = fluxoDoAno(2027, { parametros: p, obras: [], recorrencias: umaFixa, centros, lancamentos: [], meses, estimativas: [{ valor_mensal: 1500 }] }, '2026-12-17')
+conferir('estimativa soma no custo fixo previsto', comEst.linhas[0].previsto.fixos, 16214)
+const realComEst = fluxoDoAno(2026, { parametros: p, obras: [], recorrencias: [], centros, lancamentos: lanc, meses: [], estimativas: [{ valor_mensal: 1500 }] }, '2026-12-17')
+conferir('mês que já fechou continua só com o real (não conta em dobro)', realComEst.linhas[10].resultado, 2300)
+conferir('estimativa sem valor', faltaNaEstimativa({ descricao: 'Combustível', valor_mensal: '' }), 'Coloque o valor médio por mês.')
 
 console.log(`${ok}/${tot} — metas e caixa`)
 if (ok !== tot) process.exit(1)

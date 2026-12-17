@@ -25,6 +25,7 @@ export const COLUNAS = {
   metas_parametros: ['diaria', 'dias_semana', 'semanas_mes', 'diaristas', 'duracao_meses', 'empreitadas', 'multiplicador', 'materiais',
     'honorario', 'outros_custos', 'imposto', 'lucro_desejado', 'reserva_meses', 'capacidade', 'saldo_inicial'],
   metas_meses: ['mes', 'obras_ativas'],
+  metas_estimativas: ['descricao', 'valor_mensal'],
 }
 
 // Colunas de data, número ou ligação: vazio vira "nada" (null), porque o banco não aceita texto vazio nelas.
