@@ -619,3 +619,6 @@
   background: none; font: inherit; font-size: 13.5px; color: inherit; cursor: pointer; text-align: left; }
 .f-raiz .mt-est b { font-weight: 500; font-variant-numeric: tabular-nums; }
 .f-raiz .mt-est:hover span { text-decoration: underline; }
+
+/* Pix da empresa (17/12/2026) */
+.f-raiz .f-pix { max-width: 720px; margin: 16px 0; }

@@ -193,6 +193,24 @@
       "cliente": "·",
       "sensivel": false
     },
+    "pix.ver": {
+      "assunto": "Pix da medição (chave Pix da MPA, QR Code e copia e cola)",
+      "acao": "Ver",
+      "condicao": "A chave é feita para ser divulgada: o cliente precisa dela para pagar a medição dele",
+      "socio": "pode",
+      "auxiliar": "pode",
+      "cliente": "pode",
+      "sensivel": false
+    },
+    "pix.editar": {
+      "assunto": "Pix da medição (chave Pix da MPA, QR Code e copia e cola)",
+      "acao": "Cadastrar e mudar a chave",
+      "condicao": "Em Financeiro › Cadastros › Pix",
+      "socio": "pode",
+      "auxiliar": "·",
+      "cliente": "·",
+      "sensivel": true
+    },
     "usuarios.ver": {
       "assunto": "Usuários",
       "acao": "Ver a lista",

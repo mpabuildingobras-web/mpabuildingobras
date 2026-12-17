@@ -465,5 +465,13 @@
     "descricao",
     "valor_mensal",
     "created_at"
+  ],
+  "pix_empresa": [
+    "id",
+    "tipo",
+    "chave",
+    "nome",
+    "cidade",
+    "updated_at"
   ]
 }

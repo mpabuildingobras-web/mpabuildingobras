@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import QRCode from 'qrcode'
 import { pode } from '../lib/permissoes'
 import { Carregando, Icon, Titulo, Vazio, useAviso, useCarregar, useOcupado } from '../components'
 import {
-  HOJE, buscarBaseReceber, buscarObraAtual, buscarOrcamento, desfazerPagamento, excluirMedicao, fecharMedicao,
+  HOJE, buscarBaseReceber, buscarObraAtual, buscarOrcamento, buscarPix, desfazerPagamento, excluirMedicao, fecharMedicao,
   listarAditivos, listarMedicoes, marcarMedicaoPaga, mudarVencimento, salvarMedicao,
 } from '../lib/dados'
 import { dataBR, ddmm } from '../lib/formato'
@@ -10,6 +11,7 @@ import { STATUS_MEDICAO, conferirLancamentos, contasAReceber, montarPlanilha, re
 import { useObra } from '../lib/ObraContext'
 import { porcento, reais } from '../lib/orcamento'
 import { separarPagamentos } from '../lib/pagamentos'
+import { codigoPix } from '../lib/pix'
 
 const COR = { Rascunho: 'slate', Fechada: 'amber', Paga: 'green' }
 const ROTULO = { Rascunho: 'Rascunho', Fechada: 'A receber', Paga: 'Paga' }
@@ -249,6 +251,9 @@ function VerMedicao({ orcamento, medicoes, m, socio, podeExcluir, recarregar, go
         {m.observacao && <p>{m.observacao}</p>}
       </Titulo>
 
+      {/* Cliente: o Pix vem logo em cima, para pagar sem rolar a tela. */}
+      {!socio && m.status === STATUS_MEDICAO.fechada && <PagarComPix m={m} socio={false} />}
+
       <div className="section">
         <div className="med-tabela">
           <div className="med-cab med-cab-ver"><span>Item medido</span><span>Nesta medição</span><span>Acumulado</span><span>Valor</span></div>
@@ -267,6 +272,7 @@ function VerMedicao({ orcamento, medicoes, m, socio, podeExcluir, recarregar, go
         </div>
       </div>
 
+      {socio && m.status === STATUS_MEDICAO.fechada && <PagarComPix m={m} socio />}
       {socio && m.status === STATUS_MEDICAO.fechada && (
         <div className="section">
           <div className="panel form-painel">
@@ -291,6 +297,55 @@ function VerMedicao({ orcamento, medicoes, m, socio, podeExcluir, recarregar, go
       )}
       {aviso}
     </>
+  )
+}
+
+// ---------- Pix da medição (17/12/2026): gratuito, sem banco no meio ----------
+// O cliente vê o QR Code e o "Pix copia e cola" com o valor desta medição. O sócio vê o mesmo,
+// para mandar pelo WhatsApp. Quem confirma que caiu continua sendo o sócio ("Marcar como paga").
+function PagarComPix({ m, socio }) {
+  const { obra } = useObra()
+  const [pix, setPix] = useState(undefined)
+  const [qr, setQr] = useState(null)
+  const [aviso, avisar] = useAviso()
+  useEffect(() => {
+    let vivo = true
+    buscarPix().then((r) => { if (vivo) setPix(r.erro ? null : r.data) })
+    return () => { vivo = false }
+  }, [])
+  const codigo = pix?.chave ? codigoPix({ ...pix, valor: m.valor_total, id: `MPA${obra?.codigo ?? ''}MED${m.numero}` }) : null
+  useEffect(() => {
+    let vivo = true
+    if (codigo) QRCode.toDataURL(codigo, { margin: 1, width: 440, errorCorrectionLevel: 'M' }).then((url) => { if (vivo) setQr(url) }, () => {})
+    return () => { vivo = false }
+  }, [codigo])
+  if (pix === undefined) return null
+  if (!codigo) {
+    return socio
+      ? <div className="section"><div className="panel pix-painel"><p className="label">Para o cliente pagar por Pix aqui, cadastre a chave em Financeiro › Cadastros › Pix.</p></div></div>
+      : null
+  }
+  const copiar = (texto, ok) => navigator.clipboard?.writeText(texto).then(() => avisar(ok), () => avisar('Não deu para copiar: selecione o texto e copie.'))
+  return (
+    <div className="section">
+      <div className="panel pix-painel">
+        <div className="pix-cab">
+          <span className="label">{socio ? 'Pix desta medição (para mandar ao cliente)' : 'Pagar com Pix'}</span>
+          <b className="num">{reais(m.valor_total)}</b>
+        </div>
+        <div className="pix-corpo">
+          {qr ? <img className="pix-qr" src={qr} alt="QR Code do Pix desta medição" width="220" height="220" /> : <div className="pix-qr" />}
+          <div className="pix-passos">
+            <p>Abra o app do seu banco, escolha <b>Pix › Ler QR Code</b> ou <b>Pix copia e cola</b>. O valor já vem preenchido.</p>
+            <button type="button" className="btn btn-primary" onClick={() => copiar(codigo, 'Código Pix copiado. Cole no app do banco.')}>Copiar código Pix</button>
+            <p className="label pix-quem">Recebedor: {pix.nome} · chave {pix.chave}
+              <button type="button" className="pix-link" onClick={() => copiar(pix.chave, 'Chave Pix copiada.')}>copiar chave</button></p>
+            {!socio && <p className="label">Depois de pagar, a MPA confirma o recebimento e a medição aparece como paga.</p>}
+          </div>
+        </div>
+      </div>
+      {aviso}
+    </div>
   )
 }
 
@@ -332,6 +387,7 @@ export function Pagamentos({ goto }) {
                   <span className="label">{vencidas.length ? 'Pagamento vencido' : 'Próximo pagamento'}</span>
                   <strong className="num">{reais(vencidas.length ? totalHoje : proxima.valor_total)}</strong>
                   <span>{vencidas.length ? `Venceu em ${dataBR(vencidas[0].vencimento)}` : `Vence em ${dataBR(proxima.vencimento)} · Medição ${proxima.numero}`}</span>
+                  <button type="button" className="btn pag-pix" onClick={() => goto('medicao', { id: (vencidas[0] ?? proxima).id })}>Pagar com Pix</button>
                 </div>
               ) : (
                 <div className="pag-proximo em-dia"><span className="label">Tudo em dia</span><strong>Nenhum pagamento em aberto</strong></div>

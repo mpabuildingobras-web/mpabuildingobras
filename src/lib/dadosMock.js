@@ -6,6 +6,7 @@
 // (definirObraAtual) e toda lista de lançamento sai recortada por ela.
 // PERFIL: o recorte por perfil imita o que a RLS vai fazer no banco (auxiliar não recebe
 // valor nenhum; cliente só recebe o aprovado e nunca custo).
+import { faltaNoPix } from './pix.js'
 import { conferirLogin } from './acesso.js'
 import { conferirAditivo, proximoNumero } from './aditivos.js'
 import { conferirCotacao, conferirFornecedor, conferirItens } from './compras.js'
@@ -849,4 +850,15 @@ export function excluirAditivo(aditivo) {
   if (i < 0 || mock.aditivos[i].situacao === 'Aprovado') return recusa('Aditivo aprovado não pode ser apagado. Volte para pendente antes.')
   mock.aditivos.splice(i, 1)
   return resposta({ id: aditivo.id })
+}
+
+// Pix da medição (17/12/2026): chave de exemplo (não é a de verdade).
+let pixMock = { tipo: 'email', chave: 'financeiro@exemplo.com', nome: 'MPA BUILDING', cidade: 'CAMPINAS' }
+export function buscarPix() { return resposta({ ...pixMock }) }
+export function salvarPix(pix) {
+  if (!ehSocio()) return recusa('Só sócio muda a chave Pix.')
+  const erro = faltaNoPix(pix)
+  if (erro) return recusa(erro)
+  pixMock = { tipo: pix.tipo, chave: pix.chave.trim(), nome: pix.nome.trim(), cidade: pix.cidade.trim() }
+  return resposta({ ...pixMock })
 }

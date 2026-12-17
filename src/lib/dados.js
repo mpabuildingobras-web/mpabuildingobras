@@ -30,6 +30,7 @@ import { conferirTarefa } from './tarefas.js'
 import { SENHA_MINIMA, conferirUsuario } from './usuarios.js'
 import { supabase } from './supabase.js'
 import { chaveEmBytes, situacaoAviso } from '../fin/lib/notificacoes.js'
+import { faltaNoPix } from './pix.js'
 
 export * from './dadosMock.js'
 
@@ -1354,3 +1355,20 @@ export async function desligarNotificacoes() {
     return resposta(true)
   }
 }
+
+// ---------- Pix da medição (17/12/2026) ----------
+// A chave Pix da MPA (uma linha só). Todo mundo logado lê (o cliente precisa para pagar); só sócio muda.
+export const buscarPix = escolher(mockApi.buscarPix, async () => {
+  const { data, error } = await supabase.from('pix_empresa').select('tipo, chave, nome, cidade').eq('id', 1).maybeSingle()
+  return error ? falha(error) : resposta(data)
+})
+
+export const salvarPix = escolher(mockApi.salvarPix, async (pix) => {
+  const erro = faltaNoPix(pix)
+  if (erro) return recusa(erro)
+  const { data, error } = await supabase.from('pix_empresa')
+    .update({ tipo: pix.tipo, chave: pix.chave.trim(), nome: pix.nome.trim(), cidade: pix.cidade.trim(), updated_at: new Date().toISOString() })
+    .eq('id', 1).select('tipo, chave, nome, cidade').maybeSingle()
+  if (error) return falha(error)
+  return data ? resposta(data) : recusa('Só sócio muda a chave Pix.')
+})

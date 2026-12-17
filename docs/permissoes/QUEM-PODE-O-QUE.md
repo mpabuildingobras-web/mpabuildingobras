@@ -2,6 +2,8 @@
 
 Última atualização: 17/12/2026 · Decidido por: Manuela
 
+**17/12/2026 · Pix da medição:** a medição a receber mostra o QR Code e o "Pix copia e cola" com o valor, montados no próprio app (Pix estático do Banco Central, sem taxa). Todo mundo logado lê a chave (o cliente precisa dela para pagar); só os sócios cadastram e mudam. O sócio continua confirmando o pagamento. Decidido pela Manuela.
+
 **17/12/2026 · Avisos no celular:** só os sócios ligam e recebem os avisos (resumo às 7h, tarefas, retornos, contas que vencem e o que atrasou), iguais aos do Gestão MPA antigo. Cada pessoa só vê os próprios aparelhos. Decidido pela Manuela.
 
 **17/12/2026 · Metas e caixa:** a planilha "Metas e fluxo financeiro" vira a tela Metas e caixa, ligada ao Financeiro (custos fixos = contas fixas fora das obras; real = contas pagas; dívida paga pelo Financeiro). Só os sócios veem e mexem. Decidido pela Manuela.
@@ -73,6 +75,8 @@ Regras que valem para todo o app:
 | Comercial (clientes do funil, retornos, parceiros) e agenda dos sócios | Ver, lançar, editar e apagar | pode | · | · |
 | Metas e caixa da empresa (metas, dívidas, equilíbrio, fluxo de caixa do ano) | Ver, lançar, editar e apagar · Da planilha de metas da Manuela (17/12/2026) | pode | · | · |
 | Avisos no celular (tarefas, retornos e contas) | Ligar neste aparelho · Iguais aos do Gestão MPA antigo (17/12/2026) | pode | · | · |
+| Pix da medição (chave Pix da MPA, QR Code e copia e cola) | Ver · A chave é feita para ser divulgada: o cliente precisa dela para pagar a medição dele | pode | pode | pode |
+| Pix da medição (chave Pix da MPA, QR Code e copia e cola) | Cadastrar e mudar a chave · Em Financeiro › Cadastros › Pix | pode | · | · |
 | Usuários | Ver a lista | pode | · | · |
 | Usuários | Criar login (CPF e senha provisória), liberar, mudar perfil, obras e telas, bloquear, trocar a senha · Ninguém mexe em si mesmo | pode | · | · |
 | Usuários | Apagar · Só quem nunca lançou nada; quem já lançou, bloqueia. Ninguém apaga a si mesmo | pode | · | · |

@@ -1616,3 +1616,16 @@ button.item:hover, .dash-obra:hover { transform: none; box-shadow: 0 4px 16px rg
 .aviso-cel-ic { color: var(--marca-ink); display: flex; }
 .aviso-cel p { margin: 0; flex: 1 1 240px; font-size: 14px; line-height: 1.45; }
 .aviso-cel-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Pix da medição (17/12/2026) */
+.pix-painel { padding: 18px 20px; }
+.pix-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+.pix-cab b { font-size: 22px; font-weight: 600; }
+.pix-corpo { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+.pix-qr { width: 220px; height: 220px; border-radius: 12px; border: 1px solid var(--borda-cartao); background: var(--white); flex: none; }
+.pix-passos { flex: 1 1 240px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.pix-passos p { margin: 0; line-height: 1.45; }
+.pix-quem { word-break: break-all; }
+.pix-link { background: none; border: 0; padding: 0 0 0 8px; color: var(--marca-ink); text-decoration: underline; font: inherit; cursor: pointer; }
+@media (max-width: 600px) { .pix-corpo { justify-content: center; } .pix-passos { align-items: stretch; } }
+.pag-proximo .pag-pix { margin-top: 14px; align-self: flex-start; background: #fff; color: #111; border-color: #fff; }
