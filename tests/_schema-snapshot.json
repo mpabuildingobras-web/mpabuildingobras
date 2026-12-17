@@ -277,5 +277,137 @@
     "servico_id",
     "created_at",
     "updated_at"
+  ],
+  "contas_bancarias": [
+    "id",
+    "nome",
+    "saldo_inicial",
+    "saldo_em",
+    "created_at"
+  ],
+  "categorias": [
+    "id",
+    "nome",
+    "tipo",
+    "ativa",
+    "created_at"
+  ],
+  "centros_custo": [
+    "id",
+    "nome",
+    "tipo",
+    "obra_id",
+    "ativo",
+    "created_at"
+  ],
+  "contatos": [
+    "id",
+    "nome",
+    "telefone",
+    "observacao",
+    "documento",
+    "created_at"
+  ],
+  "recorrencias": [
+    "id",
+    "tipo",
+    "descricao",
+    "valor",
+    "dia",
+    "inicio",
+    "fim",
+    "categoria_id",
+    "centro_id",
+    "contato_id",
+    "ativa",
+    "created_at",
+    "gerada_ate",
+    "parcelas",
+    "conta_id"
+  ],
+  "lancamentos": [
+    "id",
+    "tipo",
+    "descricao",
+    "valor",
+    "vencimento",
+    "pago_em",
+    "categoria_id",
+    "centro_id",
+    "contato_id",
+    "recorrencia_id",
+    "observacao",
+    "created_at",
+    "conta_id",
+    "medicao_id",
+    "custo_obra_id"
+  ],
+  "empresa": [
+    "id",
+    "assinatura_jpg",
+    "created_at"
+  ],
+  "com_parceiros": [
+    "id",
+    "nome",
+    "tipo",
+    "telefone",
+    "escritorio",
+    "created_at"
+  ],
+  "com_clientes": [
+    "id",
+    "nome",
+    "telefone",
+    "email",
+    "condominio",
+    "bairro",
+    "cidade",
+    "tipo",
+    "valor_estimado",
+    "origem",
+    "parceiro_id",
+    "etapa",
+    "motivo_perda",
+    "fechado_em",
+    "proxima_acao",
+    "proxima_data",
+    "observacoes",
+    "responsavel",
+    "created_at",
+    "cep",
+    "endereco",
+    "complemento",
+    "indicado_por"
+  ],
+  "com_historico": [
+    "id",
+    "cliente_id",
+    "de",
+    "para",
+    "data",
+    "motivo_perda",
+    "created_at"
+  ],
+  "com_retornos": [
+    "id",
+    "cliente_id",
+    "titulo",
+    "data",
+    "responsavel",
+    "feito",
+    "created_at"
+  ],
+  "agenda": [
+    "id",
+    "titulo",
+    "obra_id",
+    "responsavel",
+    "data",
+    "hora",
+    "prioridade",
+    "situacao",
+    "observacao",
+    "created_at"
   ]
 }

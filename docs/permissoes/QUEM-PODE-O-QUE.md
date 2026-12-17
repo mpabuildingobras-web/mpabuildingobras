@@ -2,6 +2,8 @@
 
 Última atualização: 16/12/2026 · Decidido por: Manuela
 
+**17/12/2026 · Financeiro e Comercial da empresa:** tudo o que estava no Gestão MPA antigo (contas a pagar e a receber, contas fixas, fluxo, cadastros, clientes do funil, retornos e tarefas dos sócios) passa a morar neste app. Só os sócios veem e mexem; Equipe, cliente e arquiteta não veem nada disso. Decidido pela Manuela.
+
 **16/12/2026 · Aditivos:** só o sócio lança, aprova, recusa e apaga aditivo. Aprovado vira item cobrável do orçamento (etapa "Aditivos"), aparece na medição e no cronograma; o cliente vê só os aprovados da obra dele. Equipe e arquiteta não veem. Decidido pela Manuela.
 
 **16/12/2026 · Equipe por módulo:** o perfil `auxiliar` aparece como "Equipe". O sócio marca, para cada pessoa, os módulos que ela usa (Diário, Cronograma, Medições, Custos da obra, Compras); nas células "com o módulo" só quem tem aquele módulo pode. Excluir medição continua só sócio. Pedido da Manuela ao juntar o Gestão MPA neste app (o "Auxiliar nunca vê valor" passa a valer só para quem não tem módulo de dinheiro).
@@ -62,6 +64,9 @@ Regras que valem para todo o app:
 | Aditivos da obra | Ver · Cliente vê só os aprovados da obra dele | pode | · | só ver |
 | Aditivos da obra | Lançar, editar, aprovar e recusar · Aprovado vira item do orçamento (medição e cronograma); volta para pendente só sem medição | pode | · | · |
 | Aditivos da obra | Apagar · Só pendente ou recusado | pode | · | · |
+| Financeiro da empresa (contas a pagar e a receber, contas fixas, fluxo, cadastros) | Ver · Vindo do Gestão MPA antigo (17/12/2026) | pode | · | · |
+| Financeiro da empresa (contas a pagar e a receber, contas fixas, fluxo, cadastros) | Lançar, editar, pagar e apagar | pode | · | · |
+| Comercial (clientes do funil, retornos, parceiros) e agenda dos sócios | Ver, lançar, editar e apagar · As telas chegam na próxima etapa; os dados já estão no banco | pode | · | · |
 | Usuários | Ver a lista | pode | · | · |
 | Usuários | Criar login (CPF e senha provisória), liberar, mudar perfil, obras e telas, bloquear, trocar a senha · Ninguém mexe em si mesmo | pode | · | · |
 | Usuários | Apagar · Só quem nunca lançou nada; quem já lançou, bloqueia. Ninguém apaga a si mesmo | pode | · | · |

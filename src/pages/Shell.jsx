@@ -16,6 +16,7 @@ import { EditarServico } from '../screens/editarServico'
 import { Evolucao } from '../screens/evolucao'
 import { Faturamento } from '../screens/faturamento'
 import { Financeiro } from '../screens/financeiro'
+import { Financeiro as FinanceiroEmpresa } from '../fin/Financeiro'
 import { Fotos } from '../screens/fotos'
 import { Inicio } from '../screens/inicio'
 import { Mais } from '../screens/mais'
@@ -89,6 +90,11 @@ export default function Shell({ usuario, onSair }) {
     case 'mais': body = <Mais menu={menu} goto={goto} />; break
     case 'faturamento': body = <Faturamento {...p} />; break
     case 'financeiro': body = <Financeiro {...p} />; break
+    case 'finVisao':
+    case 'finPagar':
+    case 'finReceber':
+    case 'finFluxo':
+    case 'finCadastros': body = <FinanceiroEmpresa tela={telaAtual} goto={goto} usuario={usuario} />; break
     default: body = null
   }
 

@@ -29,7 +29,13 @@ export const TELAS = {
   contratados: { titulo: 'Contratados', curto: 'Contrat.', icone: 'equipe' },
   orcamento: { titulo: 'Orçamento', curto: 'Orçam.', icone: 'orcamento' },
   pagamentos: { titulo: 'Financeiro', curto: 'Financeiro', icone: 'pagamento' },
-  receber: { titulo: 'Contas a receber', curto: 'Receber', icone: 'pagamento' },
+  receber: { titulo: 'Medições a receber', curto: 'Receber', icone: 'pagamento' },
+  // Financeiro da empresa (16/12/2026, vindo do Gestão MPA antigo): só sócios.
+  finVisao: { titulo: 'Visão financeira', curto: 'Visão', icone: 'caixa' },
+  finPagar: { titulo: 'Contas a pagar', curto: 'Pagar', icone: 'pagamento' },
+  finReceber: { titulo: 'Contas a receber', curto: 'Receber', icone: 'pagamento' },
+  finFluxo: { titulo: 'Fluxo de caixa', curto: 'Fluxo', icone: 'fin' },
+  finCadastros: { titulo: 'Cadastros', curto: 'Cadastros', icone: 'lista' },
   faturamento: { titulo: 'Faturamento', curto: 'Faturam.', icone: 'pagamento' },
   cotacoes: { titulo: 'Compras', curto: 'Compras', icone: 'compras' },
   financeiro: { titulo: 'Custos da obra', curto: 'Custos', icone: 'fin' },
@@ -60,7 +66,7 @@ export const MENUS = {
     // em 28/11/2026; o código continua no projeto). O Financeiro voltou no mesmo dia como "Custos da obra".
     // Tarefas saiu do app em 08/12/2026 (pedido da sócia; o código continua no projeto). Medições no lugar.
     barra: ['inicio', 'diario', 'cronograma', 'medicoes'],
-    mais: ['painel', 'receber', 'evolucao', 'orcamento', 'servicos', 'contratados', 'cotacoes', 'financeiro', 'faturamento', 'fotos', 'obras', 'usuarios', 'perfil'],
+    mais: ['painel', 'finVisao', 'finPagar', 'finReceber', 'finFluxo', 'finCadastros', 'receber', 'evolucao', 'orcamento', 'servicos', 'contratados', 'cotacoes', 'financeiro', 'faturamento', 'fotos', 'obras', 'usuarios', 'perfil'],
   },
   // Teto da Equipe: tudo o que algum módulo dá. Cada pessoa vê só os módulos dela (menuDoUsuario).
   auxiliar: {
@@ -136,7 +142,7 @@ export function podeAbrir(perfil, tela, bloqueadas = [], modulos = []) {
 }
 
 // Telas que funcionam sem nenhuma obra cadastrada. As outras pedem para cadastrar a primeira.
-const TELAS_SEM_OBRA = ['inicio', 'receber', 'obras', 'contratados', 'usuarios', 'perfil', 'mais', 'gestao', 'faturamento']
+const TELAS_SEM_OBRA = ['inicio', 'receber', 'finVisao', 'finPagar', 'finReceber', 'finFluxo', 'finCadastros', 'obras', 'contratados', 'usuarios', 'perfil', 'mais', 'gestao', 'faturamento']
 
 export function telaPrecisaDeObra(tela, params = {}) {
   if (tela === 'fichaObra') return !params.nova

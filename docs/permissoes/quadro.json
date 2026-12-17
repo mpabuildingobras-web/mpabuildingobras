@@ -148,6 +148,33 @@
       "cliente": "·",
       "sensivel": false
     },
+    "empresa_fin.ver": {
+      "assunto": "Financeiro da empresa (contas a pagar e a receber, contas fixas, fluxo, cadastros)",
+      "acao": "Ver",
+      "condicao": "Vindo do Gestão MPA antigo (17/12/2026)",
+      "socio": "pode",
+      "auxiliar": "·",
+      "cliente": "·",
+      "sensivel": true
+    },
+    "empresa_fin.editar": {
+      "assunto": "Financeiro da empresa (contas a pagar e a receber, contas fixas, fluxo, cadastros)",
+      "acao": "Lançar, editar, pagar e apagar",
+      "condicao": null,
+      "socio": "pode",
+      "auxiliar": "·",
+      "cliente": "·",
+      "sensivel": true
+    },
+    "comercial.ver": {
+      "assunto": "Comercial (clientes do funil, retornos, parceiros) e agenda dos sócios",
+      "acao": "Ver, lançar, editar e apagar",
+      "condicao": "As telas chegam na próxima etapa; os dados já estão no banco",
+      "socio": "pode",
+      "auxiliar": "·",
+      "cliente": "·",
+      "sensivel": true
+    },
     "usuarios.ver": {
       "assunto": "Usuários",
       "acao": "Ver a lista",
