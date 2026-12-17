@@ -6,7 +6,10 @@
 const mesDe = (iso) => String(iso ?? '').slice(0, 7)
 
 export const PRAZOS = ['Curto prazo', 'Médio prazo', 'Longo prazo']
-export const SITUACOES_META = ['Não iniciada', 'Em andamento', 'Concluída']
+// Só duas situações (pedido da Manuela em 17/12/2026): Concluída, ou Em andamento (todo o resto).
+// O banco ainda aceita 'Não iniciada' (metas antigas): na tela ela vira Em andamento.
+export const SITUACOES_META = ['Em andamento', 'Concluída']
+export const situacaoDaMeta = (s) => (s === 'Concluída' ? 'Concluída' : 'Em andamento')
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0)
 const div = (a, b) => (b ? a / b : 0)
@@ -141,7 +144,7 @@ export function situacaoDaDivida(d, lancamentos) {
   const pago = arred(num(d.pago_antes) + noApp)
   const total = num(d.valor_total)
   return { ...d, noApp: arred(noApp), pago, falta: arred(Math.max(total - pago, 0)), pct: Math.min(div(pago, total), 1),
-    situacao: pago >= total ? 'Concluída' : pago > 0 ? 'Em andamento' : 'Não iniciada' }
+    situacao: pago >= total ? 'Concluída' : 'Em andamento' }
 }
 
 // Meta ligada a uma dívida muda de situação sozinha (como na planilha).
@@ -149,12 +152,12 @@ export function metasComSituacao(metas, dividas) {
   const porId = new Map(dividas.map((d) => [d.id, d]))
   return [...metas]
     .sort((a, b) => PRAZOS.indexOf(a.prazo) - PRAZOS.indexOf(b.prazo) || a.ordem - b.ordem || String(a.created_at).localeCompare(String(b.created_at)))
-    .map((m) => (m.divida_id && porId.has(m.divida_id) ? { ...m, situacao: porId.get(m.divida_id).situacao, automatica: true } : m))
+    .map((m) => (m.divida_id && porId.has(m.divida_id) ? { ...m, situacao: porId.get(m.divida_id).situacao, automatica: true } : { ...m, situacao: situacaoDaMeta(m.situacao) }))
 }
 
 export function resumoDasMetas(metas) {
   const conta = (s) => metas.filter((m) => m.situacao === s).length
-  return { total: metas.length, concluidas: conta('Concluída'), andamento: conta('Em andamento'), naoIniciadas: conta('Não iniciada'),
+  return { total: metas.length, concluidas: conta('Concluída'), andamento: metas.length - conta('Concluída'),
     pct: div(conta('Concluída'), metas.length) }
 }
 

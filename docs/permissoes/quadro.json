@@ -184,6 +184,15 @@
       "cliente": "·",
       "sensivel": true
     },
+    "avisos.ativar": {
+      "assunto": "Avisos no celular (tarefas, retornos e contas)",
+      "acao": "Ligar neste aparelho",
+      "condicao": "Iguais aos do Gestão MPA antigo (17/12/2026)",
+      "socio": "pode",
+      "auxiliar": "·",
+      "cliente": "·",
+      "sensivel": false
+    },
     "usuarios.ver": {
       "assunto": "Usuários",
       "acao": "Ver a lista",

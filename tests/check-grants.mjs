@@ -34,7 +34,8 @@ const tudo = textos.map((t) => limpo(t.sql)).join('\n').toLowerCase()
 
 const nome = (n) => n.replace(/^public\./, '').replace(/"/g, '')
 const tabelas = new Set()
-for (const m of tudo.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?((?:public\.)?"?[a-z_0-9]+"?)/g)) {
+// Tabela de outro schema (ex.: privado.x, fora da API do app) não entra: vem com o schema e é pulada.
+for (const m of tudo.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?((?:[a-z_0-9]+\.)?"?[a-z_0-9]+"?)/g)) {
   if (m[1].includes('.') && !m[1].startsWith('public.')) continue
   tabelas.add(nome(m[1]))
 }

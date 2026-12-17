@@ -451,5 +451,13 @@
   "metas_meses": [
     "mes",
     "obras_ativas"
+  ],
+  "inscricoes_push": [
+    "id",
+    "user_id",
+    "endpoint",
+    "p256dh",
+    "auth",
+    "created_at"
   ]
 }

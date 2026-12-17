@@ -3,18 +3,19 @@
 // (quantas obras a MPA precisa). Tudo ligado ao Financeiro: custos fixos = contas fixas fora das
 // obras; real = contas pagas; dívida paga = contas pagas ao contato do credor. Só sócios.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { COR_TIPO_LANCAMENTO, Campo, CartaoValor, Folha, Icon, Pill, Topo, useAviso, useOcupado } from '../components'
+import { COR_TIPO_LANCAMENTO, Campo, CartaoValor, Folha, Icon, Topo, useAviso, useOcupado } from '../components'
 import { useDados } from '../lib/DadosContext'
 import { ajustarMes, carregarMetas, excluirDivida, excluirMeta, salvarDivida, salvarMeta, salvarParametros } from '../lib/dados'
 import { reais, valorDigitado, mostrarValor } from '../lib/formato'
 import {
-  PRAZOS, SITUACOES_META, equilibrio, mediaReal, sugestaoCaixaSaudavel, fixosPorCategoria, fluxoDoAno, metasComSituacao, resumoDasMetas, situacaoDaDivida,
+  PRAZOS, equilibrio, mediaReal, sugestaoCaixaSaudavel, fixosPorCategoria, fluxoDoAno, metasComSituacao, resumoDasMetas, situacaoDaDivida,
 } from '../lib/metas'
 import { Acoes } from './formularios'
 
 const ABAS = [{ chave: 'metas', nome: 'Metas', icone: 'tarefa' }, { chave: 'fluxo', nome: 'Fluxo de caixa', icone: 'dinheiro' },
   { chave: 'equilibrio', nome: 'Equilíbrio', icone: 'painel' }]
-const COR_SITUACAO_META = { 'Não iniciada': '#9AADBD', 'Em andamento': '#FDAB3D', 'Concluída': '#00A86B' }
+const COR_SITUACAO_META = { 'Em andamento': '#C27C0E', 'Concluída': '#00A86B' }
+const CLASSE_PRAZO = { 'Curto prazo': 'curto', 'Médio prazo': 'medio', 'Longo prazo': 'longo' }
 const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
 const rotuloX = (i, passo) => (passo < 36 ? MESES[i][0] : MESES[i])
 const nomeMes = (mes) => `${MESES[Number(mes.slice(5, 7)) - 1]}/${mes.slice(2, 4)}`
@@ -75,38 +76,45 @@ function AbaMetas({ m, dividas, recarregar, aviso }) {
         <Numero rotulo="Concluído" valor={pct(r.pct)} barra={r.pct} />
       </div>
 
-      <section className="f-w mt-bloco">
-        <div className="mt-cab">
-          <h3>Minhas metas</h3>
-          <button className="f-btn f-prim" onClick={() => setFolha({ tipo: 'meta' })}><Icon nome="mais" tamanho={18} /> Nova meta</button>
-        </div>
-        {metas.length === 0 && <p className="f-vazio-linha">Nenhuma meta ainda. Toque em "Nova meta".</p>}
+      <div className="mt-cab mt-cab-metas">
+        <h3>Minhas metas</h3>
+        <button className="f-btn f-prim" onClick={() => setFolha({ tipo: 'meta' })}><Icon nome="mais" tamanho={18} /> Nova meta</button>
+      </div>
+      {metas.length === 0 && <p className="f-vazio-linha">Nenhuma meta ainda. Toque em "Nova meta".</p>}
+      <div className="mt-prazos">
         {PRAZOS.map((prazo) => {
           const doPrazo = metas.filter((x) => x.prazo === prazo)
           if (!doPrazo.length) return null
+          const feitas = doPrazo.filter((x) => x.situacao === 'Concluída').length
           return (
-            <div key={prazo} className="mt-grupo">
-              <h4>{prazo} <small>{doPrazo.filter((x) => x.situacao === 'Concluída').length} de {doPrazo.length}</small></h4>
-              {doPrazo.map((meta) => (
-                <div key={meta.id} className={`mt-meta${meta.situacao === 'Concluída' ? ' mt-feita' : ''}`}>
-                  <button className="mt-meta-texto" onClick={() => setFolha({ tipo: 'meta', item: m.metas.find((x) => x.id === meta.id) })}>
-                    <strong>{meta.descricao}</strong>
-                    {meta.ate && <small>Até: {meta.ate}</small>}
-                  </button>
-                  {meta.automatica
-                    ? <span className="mt-auto" title="Muda sozinha conforme a dívida é paga"><Pill cor={COR_SITUACAO_META[meta.situacao]}>{meta.situacao}</Pill><small>pela dívida</small></span>
-                    : (
-                      <select className="f-ipt mt-sit" aria-label="Situação da meta" value={meta.situacao} style={{ '--c': COR_SITUACAO_META[meta.situacao] }}
-                        onChange={(e) => mudarSituacao(meta, e.target.value)}>
-                        {SITUACOES_META.map((s) => <option key={s}>{s}</option>)}
-                      </select>
-                    )}
-                </div>
-              ))}
-            </div>
+            <section key={prazo} className={`mt-prazo mt-prazo-${CLASSE_PRAZO[prazo]}`}>
+              <header className="mt-prazo-cab">
+                <span className="mt-prazo-nome">{prazo}</span>
+                <span className="mt-prazo-conta">{feitas} de {doPrazo.length} concluída{doPrazo.length === 1 ? '' : 's'}</span>
+                <span className="mt-prazo-barra" aria-hidden="true"><i style={{ width: `${Math.round((feitas / doPrazo.length) * 100)}%` }} /></span>
+              </header>
+              {doPrazo.map((meta) => {
+                const feita = meta.situacao === 'Concluída'
+                return (
+                  <div key={meta.id} className={`mt-meta${feita ? ' mt-feita' : ''}`}>
+                    <button type="button" className={`mt-check${feita ? ' mt-on' : ''}`} disabled={meta.automatica}
+                      role="checkbox" aria-checked={feita} aria-label={feita ? 'Concluída. Tocar desmarca' : 'Marcar como concluída'}
+                      title={meta.automatica ? 'Conclui sozinha quando a dívida for quitada' : undefined}
+                      onClick={() => mudarSituacao(meta, feita ? 'Em andamento' : 'Concluída')}>
+                      {feita && <Icon nome="ok" tamanho={16} />}
+                    </button>
+                    <button className="mt-meta-texto" onClick={() => setFolha({ tipo: 'meta', item: m.metas.find((x) => x.id === meta.id) })}>
+                      <strong>{meta.descricao}</strong>
+                      <small>{[meta.ate && `Até: ${meta.ate}`, meta.automatica && 'conclui sozinha quando a dívida for quitada'].filter(Boolean).join(' · ')}</small>
+                    </button>
+                    <span className={`mt-selo${feita ? ' mt-selo-ok' : ''}`}>{feita ? 'Concluída' : 'Em andamento'}</span>
+                  </div>
+                )
+              })}
+            </section>
           )
         })}
-      </section>
+      </div>
 
       <section className="f-w mt-bloco">
         <div className="mt-cab">
@@ -173,7 +181,7 @@ function useSalvarAqui(onSalvou, aviso) {
 }
 
 function FormMeta({ meta, dividas, onFechar, onSalvou, aviso }) {
-  const [x, setX] = useState(() => meta ?? { descricao: '', prazo: 'Curto prazo', ate: '', situacao: 'Não iniciada', divida_id: null })
+  const [x, setX] = useState(() => meta ? { ...meta, situacao: meta.situacao === 'Concluída' ? 'Concluída' : 'Em andamento' } : { descricao: '', prazo: 'Curto prazo', ate: '', situacao: 'Em andamento', divida_id: null })
   const { ocupado, erro, salvar } = useSalvarAqui(onSalvou, aviso)
   const enviar = (e) => { e.preventDefault(); salvar(() => salvarMeta({ ...x, divida_id: x.divida_id || null }), meta ? 'Meta salva.' : 'Meta criada.') }
   return (
@@ -191,8 +199,11 @@ function FormMeta({ meta, dividas, onFechar, onSalvou, aviso }) {
           </select>
         </Campo>
         {!x.divida_id && (
-          <Campo rotulo="Situação">
-            <select className="f-ipt" value={x.situacao} onChange={(e) => setX({ ...x, situacao: e.target.value })}>{SITUACOES_META.map((s) => <option key={s}>{s}</option>)}</select>
+          <Campo rotulo="Situação" dica="O que não está concluído fica em andamento.">
+            <label className="mt-check-linha">
+              <input type="checkbox" checked={x.situacao === 'Concluída'} onChange={(e) => setX({ ...x, situacao: e.target.checked ? 'Concluída' : 'Em andamento' })} />
+              Concluída
+            </label>
           </Campo>
         )}
         {erro && <p className="f-erro-geral" role="alert">{erro}</p>}

@@ -2,6 +2,8 @@
 
 Última atualização: 17/12/2026 · Decidido por: Manuela
 
+**17/12/2026 · Avisos no celular:** só os sócios ligam e recebem os avisos (resumo às 7h, tarefas, retornos, contas que vencem e o que atrasou), iguais aos do Gestão MPA antigo. Cada pessoa só vê os próprios aparelhos. Decidido pela Manuela.
+
 **17/12/2026 · Metas e caixa:** a planilha "Metas e fluxo financeiro" vira a tela Metas e caixa, ligada ao Financeiro (custos fixos = contas fixas fora das obras; real = contas pagas; dívida paga pelo Financeiro). Só os sócios veem e mexem. Decidido pela Manuela.
 
 **17/12/2026 · Financeiro e Comercial da empresa:** tudo o que estava no Gestão MPA antigo (contas a pagar e a receber, contas fixas, fluxo, cadastros, clientes do funil, retornos e tarefas dos sócios) passa a morar neste app. Só os sócios veem e mexem; Equipe, cliente e arquiteta não veem nada disso. Decidido pela Manuela.
@@ -70,6 +72,7 @@ Regras que valem para todo o app:
 | Financeiro da empresa (contas a pagar e a receber, contas fixas, fluxo, cadastros) | Lançar, editar, pagar e apagar | pode | · | · |
 | Comercial (clientes do funil, retornos, parceiros) e agenda dos sócios | Ver, lançar, editar e apagar | pode | · | · |
 | Metas e caixa da empresa (metas, dívidas, equilíbrio, fluxo de caixa do ano) | Ver, lançar, editar e apagar · Da planilha de metas da Manuela (17/12/2026) | pode | · | · |
+| Avisos no celular (tarefas, retornos e contas) | Ligar neste aparelho · Iguais aos do Gestão MPA antigo (17/12/2026) | pode | · | · |
 | Usuários | Ver a lista | pode | · | · |
 | Usuários | Criar login (CPF e senha provisória), liberar, mudar perfil, obras e telas, bloquear, trocar a senha · Ninguém mexe em si mesmo | pode | · | · |
 | Usuários | Apagar · Só quem nunca lançou nada; quem já lançou, bloqueia. Ninguém apaga a si mesmo | pode | · | · |

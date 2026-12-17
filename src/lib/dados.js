@@ -29,6 +29,7 @@ import { conferirCotacao, conferirFornecedor, conferirItens } from './compras.js
 import { conferirTarefa } from './tarefas.js'
 import { SENHA_MINIMA, conferirUsuario } from './usuarios.js'
 import { supabase } from './supabase.js'
+import { chaveEmBytes, situacaoAviso } from '../fin/lib/notificacoes.js'
 
 export * from './dadosMock.js'
 
@@ -114,6 +115,8 @@ export const entrar = escolher(mockApi.entrar, async ({ email, senha, porta }) =
 })
 
 export const sair = escolher(mockApi.sair, async () => {
+  // Este aparelho para de receber os avisos desta conta (se der em 3 segundos; sem internet, sai assim mesmo).
+  await Promise.race([desligarNotificacoes(), new Promise((r) => setTimeout(r, 3000))])
   const { error } = await supabase.auth.signOut({ scope: 'local' })
   return error ? falha(error) : resposta(true)
 })
@@ -1274,3 +1277,80 @@ export const excluirAditivo = escolher(mockApi.excluirAditivo, async (aditivo) =
   if (error) return falha(error)
   return data.length ? resposta({ id: aditivo.id }) : recusa('Não foi possível apagar este aditivo.')
 })
+
+// ---------- Avisos no celular (17/12/2026, iguais aos do Gestão MPA antigo) ----------
+// O celular se inscreve com a chave pública do banco e guarda o "endereço" dele em
+// inscricoes_push. Quem manda os avisos é o carteiro (supabase/functions/avisos), a cada 5 minutos.
+// Só sócio recebe. Regras de quando avisar: src/fin/lib/avisos.js.
+const temPush = () => typeof navigator !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
+
+async function inscricaoAtual() {
+  if (!temPush()) return null
+  const registro = await navigator.serviceWorker.getRegistration()
+  return (await registro?.pushManager.getSubscription()) ?? null
+}
+
+async function guardarInscricao(inscricao) {
+  const { endpoint, keys } = inscricao.toJSON()
+  const { error } = await supabase.from('inscricoes_push')
+    .upsert({ endpoint, p256dh: keys.p256dh, auth: keys.auth }, { onConflict: 'endpoint' })
+  return error ? falha(error) : resposta(true)
+}
+
+// 'instalar' | 'sem-suporte' | 'bloqueado' | 'ativo' | 'desligado' (ver fin/lib/notificacoes.js).
+// Se já está ativo, regrava a inscrição em silêncio: o banco pode ter apagado uma que expirou.
+export const situacaoNotificacoes = escolher(async () => resposta('sem-suporte'), async () => {
+  try {
+    const ehIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    const instalado = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
+    const inscricao = await inscricaoAtual()
+    const situacao = situacaoAviso({
+      suporta: temPush(), ehIOS, instalado, inscrito: !!inscricao,
+      permissao: temPush() ? Notification.permission : 'default',
+    })
+    // Inscrição deste aparelho presa a outra conta (saiu sem internet): mostra o botão de novo.
+    if (situacao === 'ativo' && (await guardarInscricao(inscricao)).erro) return resposta('desligado')
+    return resposta(situacao)
+  } catch {
+    return resposta('sem-suporte')
+  }
+})
+
+// Tem que ser chamada direto do toque no botão: o iPhone só pergunta a permissão assim.
+export const ativarNotificacoes = escolher(async () => recusa('Na pré-visualização não há avisos.'), async () => {
+  try {
+    const permissao = await Notification.requestPermission()
+    if (permissao !== 'granted') return recusa('Sem a sua permissão o celular não mostra os avisos.')
+    const { data: chave, error } = await supabase.rpc('chave_publica_push')
+    if (error || !chave) return error ? falha(error) : recusa('O servidor de avisos ainda está se preparando. Tente de novo em 5 minutos.')
+    const registro = await navigator.serviceWorker.register('/sw.js')
+    await navigator.serviceWorker.ready
+    const nova = () => registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveEmBytes(chave) })
+    const antiga = await registro.pushManager.getSubscription()
+    let res = await guardarInscricao(antiga ?? (await nova()))
+    // A antiga pode estar presa a outra conta (que saiu sem internet) ou a chaves velhas: troca por uma nova.
+    if (res.erro && antiga) {
+      await antiga.unsubscribe()
+      res = await guardarInscricao(await nova())
+    }
+    if (res.erro) return res
+    await registro.showNotification('Notificações ligadas', { body: 'Os avisos do Gestão MPA vão chegar neste aparelho.', icon: '/icons/icon-192.png', tag: 'ligou' })
+    return resposta(true)
+  } catch {
+    return recusa('Não foi possível ligar as notificações. Confira a internet e tente de novo.')
+  }
+})
+
+// Ao sair da conta, este aparelho para de receber os avisos dela.
+export async function desligarNotificacoes() {
+  try {
+    if (USAR_MOCK || !supabase) return resposta(true)
+    const inscricao = await inscricaoAtual()
+    if (!inscricao) return resposta(true)
+    await supabase.from('inscricoes_push').delete().eq('endpoint', inscricao.endpoint)
+    await inscricao.unsubscribe()
+    return resposta(true)
+  } catch {
+    return resposta(true)
+  }
+}

@@ -2,7 +2,7 @@
 // Regra: a rede sempre vem primeiro. O cache só entra quando não há internet,
 // para a equipe nunca ficar presa numa versão velha do app.
 // Atualizou e ninguém recebeu? Suba o número da versão abaixo (v1 -> v2) e publique.
-const VERSAO = 'mpa-obras-v1'
+const VERSAO = 'mpa-obras-v2'
 const TELA_OFFLINE = '/offline.html'
 const GUARDAR_NA_INSTALACAO = [TELA_OFFLINE, '/icons/icon-192.png']
 
@@ -53,4 +53,28 @@ self.addEventListener('fetch', (evento) => {
       })
       .catch(() => caches.match(pedido).then((guardada) => guardada || Response.error())),
   )
+})
+
+// AVISOS NO CELULAR (17/12/2026): mostra o aviso que o "carteiro" (supabase/functions/avisos)
+// manda e, quando tocam nele, abre o app.
+self.addEventListener('push', (evento) => {
+  let aviso = {}
+  try { aviso = evento.data ? evento.data.json() : {} } catch { aviso = { corpo: evento.data?.text() } }
+  evento.waitUntil(self.registration.showNotification(aviso.titulo || 'Gestão MPA', {
+    body: aviso.corpo || '',
+    icon: '/icons/icon-192.png',
+    tag: aviso.tag,
+    data: { url: aviso.url || '/' },
+  }))
+})
+
+self.addEventListener('notificationclick', (evento) => {
+  evento.notification.close()
+  const url = new URL(evento.notification.data?.url || '/', self.location.origin).href
+  evento.waitUntil((async () => {
+    const janelas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    const aberta = janelas.find((j) => j.url.startsWith(self.location.origin))
+    if (aberta) return aberta.focus()
+    return self.clients.openWindow(url)
+  })())
 })

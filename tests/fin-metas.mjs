@@ -87,14 +87,15 @@ conferir('meses com valor real', g.mesesComReal, 11)
 // 5) Dívidas e metas
 const d = situacaoDaDivida({ id: 'x', credor: 'C', valor_total: 1000, pago_antes: 200, contato_id: 'k' }, lanc)
 conferir('já pago = antes + contas pagas ao contato (só as pagas)', [d.pago, d.noApp, d.falta, d.situacao], [900, 700, 100, 'Em andamento'])
-conferir('dívida sem contato só conta o valor de antes', situacaoDaDivida({ valor_total: 500, pago_antes: 0, contato_id: null }, lanc).situacao, 'Não iniciada')
+conferir('dívida sem contato só conta o valor de antes', situacaoDaDivida({ valor_total: 500, pago_antes: 0, contato_id: null }, lanc).situacao, 'Em andamento')
 conferir('quitada', situacaoDaDivida({ valor_total: 500, pago_antes: 600, contato_id: null }, []).situacao, 'Concluída')
 const metas = metasComSituacao([
   { id: 1, descricao: 'longa', prazo: 'Longo prazo', ordem: 0, situacao: 'Concluída' },
   { id: 2, descricao: 'pagar', prazo: 'Curto prazo', ordem: 0, situacao: 'Não iniciada', divida_id: 'x' },
+  { id: 3, descricao: 'antiga', prazo: 'Médio prazo', ordem: 0, situacao: 'Não iniciada' },
 ], [d])
-conferir('metas em ordem de prazo e a ligada à dívida segue a dívida', metas.map((m) => [m.id, m.situacao]), [[2, 'Em andamento'], [1, 'Concluída']])
-conferir('resumo', resumoDasMetas(metas), { total: 2, concluidas: 1, andamento: 1, naoIniciadas: 0, pct: 0.5 })
+conferir('metas em ordem de prazo e a ligada à dívida segue a dívida', metas.map((m) => [m.id, m.situacao]), [[2, 'Em andamento'], [3, 'Em andamento'], [1, 'Concluída']])
+conferir('resumo', resumoDasMetas(metas), { total: 3, concluidas: 1, andamento: 2, pct: 1 / 3 })
 conferir('meta sem texto', faltaNaMeta({ descricao: ' ', prazo: 'Curto prazo', situacao: 'Concluída' }), 'Escreva a meta.')
 conferir('meta com prazo inventado', faltaNaMeta({ descricao: 'x', prazo: 'Amanhã', situacao: 'Concluída' }), 'Escolha o prazo.')
 conferir('dívida sem valor', faltaNaDivida({ credor: 'C', valor_total: '' }), 'Coloque o valor total da dívida.')

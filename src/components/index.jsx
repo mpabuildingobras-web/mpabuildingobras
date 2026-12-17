@@ -31,6 +31,7 @@ const ICONES = {
   caminhao: <g {...linha}><path d="M2 6h12v10H2zM14 10h4l3 3v3h-7" /><circle cx="6" cy="18" r="1.8" /><circle cx="17" cy="18" r="1.8" /></g>,
   abrir: <path {...linha} d="m6 9 6 6 6-6" />,
   camera: <g {...linha}><path d="M3 7h4l2-3h6l2 3h4v13H3z" /><path d="M12 10v6M9 13h6" /></g>,
+  sino: <path {...linha} d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0" />,
   mais: <g fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></g>,
 }
 

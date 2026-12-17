@@ -1609,3 +1609,10 @@ button.item:hover, .dash-obra:hover { transform: none; box-shadow: 0 4px 16px rg
 /* Topo sem seletor de obra (telas da empresa, 17/12/2026): só o nome da tela, no celular. */
 .topo-titulo { flex: 1; min-width: 0; font-weight: 600; font-size: 16px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 900px) { .topo { justify-content: flex-end; } }
+
+/* Faixa "Ativar notificações" no Painel dos sócios (17/12/2026) */
+.aviso-cel { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin: 0 0 18px; padding: 14px 18px;
+  background: var(--white); border: 1px solid var(--borda-cartao); border-radius: var(--raio); }
+.aviso-cel-ic { color: var(--marca-ink); display: flex; }
+.aviso-cel p { margin: 0; flex: 1 1 240px; font-size: 14px; line-height: 1.45; }
+.aviso-cel-acoes { display: flex; gap: 8px; flex-wrap: wrap; }

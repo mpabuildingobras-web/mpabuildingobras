@@ -1,6 +1,7 @@
-import { useState } from 'react'
-import { Carregando, Icon, Vazio, useCarregar } from '../components'
-import { HOJE, buscarBaseGestao, carregarCronograma, listarDiarios, listarFotos, listarMedicoes } from '../lib/dados'
+import { useEffect, useState } from 'react'
+import { Carregando, Icon, Vazio, useAviso, useCarregar } from '../components'
+import { estaAdiado, voltaEm } from '../fin/lib/notificacoes'
+import { HOJE, ativarNotificacoes, situacaoNotificacoes, buscarBaseGestao, carregarCronograma, listarDiarios, listarFotos, listarMedicoes } from '../lib/dados'
 import { montarDashboard, resumirObra, saudacao } from '../lib/dashboard'
 import { dataBR, ddmm } from '../lib/formato'
 import { useObra } from '../lib/ObraContext'
@@ -170,6 +171,56 @@ async function carregarSocio() {
   return { data: montarDashboard(b.data, HOJE), erro: null }
 }
 
+// Faixa "Ativar notificações" (17/12/2026, igual à do Gestão MPA antigo). Só para os sócios.
+// Some quando o aparelho já recebe os avisos. "Agora não" esconde por 7 dias neste aparelho.
+const ADIADO = 'mpa-avisos-adiado-ate'
+const TEXTO_AVISO = {
+  desligado: 'Receba os avisos neste aparelho: resumo às 7h, 1 hora antes das tarefas com hora, contas que vencem e o que atrasou.',
+  instalar: 'No iPhone, os avisos só chegam com o app na Tela de Início. Toque em Compartilhar (o quadrado com a seta), depois em "Adicionar à Tela de Início". Abra o app pelo ícone novo e toque em Ativar.',
+  bloqueado: 'As notificações estão bloqueadas neste aparelho. Libere nos Ajustes (Notificações, Gestão MPA) e abra o app de novo.',
+}
+const lerAdiado = () => { try { return localStorage.getItem(ADIADO) } catch { return null } }
+
+function AvisoCelular() {
+  const [situacao, setSituacao] = useState(null)
+  const [ligando, setLigando] = useState(false)
+  const [aviso, mostrar] = useAviso()
+  useEffect(() => {
+    let vivo = true
+    if (!estaAdiado(lerAdiado(), Date.now())) situacaoNotificacoes().then((res) => { if (vivo) setSituacao(res.data) })
+    return () => { vivo = false }
+  }, [])
+
+  const ativar = async () => {
+    setLigando(true)
+    const res = await ativarNotificacoes()
+    setLigando(false)
+    if (res.erro) { mostrar(res.erro); setSituacao((await situacaoNotificacoes()).data); return }
+    setSituacao('ativo')
+    mostrar('Notificações ligadas neste aparelho.')
+  }
+  const depois = () => {
+    try { localStorage.setItem(ADIADO, String(voltaEm(Date.now()))) } catch { /* sem guardar, volta na próxima vez */ }
+    setSituacao(null)
+  }
+  if (!TEXTO_AVISO[situacao]) return aviso
+  return (
+    <>
+      <div className="aviso-cel" role="region" aria-label="Notificações">
+        <span className="aviso-cel-ic"><Icon nome="sino" tamanho={20} /></span>
+        <p>{TEXTO_AVISO[situacao]}</p>
+        <div className="aviso-cel-acoes">
+          {situacao === 'desligado' && (
+            <button className="btn btn-primary" onClick={ativar} disabled={ligando}>{ligando ? 'Ligando…' : 'Ativar notificações'}</button>
+          )}
+          <button className="btn" onClick={depois}>Agora não</button>
+        </div>
+      </div>
+      {aviso}
+    </>
+  )
+}
+
 function InicioSocio({ usuario, goto }) {
   const estado = useCarregar(carregarSocio)
   const { obras, trocarObra } = useObra()
@@ -188,6 +239,7 @@ function InicioSocio({ usuario, goto }) {
             </div>
             {pode('obra.criar', usuario) && <button className="btn btn-primary" onClick={() => goto('fichaObra', { nova: true })}>+ Nova obra</button>}
           </div>
+          <AvisoCelular />
           <section className="dash-numeros">
             <div className="dash-numero escuro">
               <span>Realizado médio</span>
