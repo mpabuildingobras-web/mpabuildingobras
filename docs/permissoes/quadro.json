@@ -169,7 +169,16 @@
     "comercial.ver": {
       "assunto": "Comercial (clientes do funil, retornos, parceiros) e agenda dos sócios",
       "acao": "Ver, lançar, editar e apagar",
-      "condicao": "As telas chegam na próxima etapa; os dados já estão no banco",
+      "condicao": null,
+      "socio": "pode",
+      "auxiliar": "·",
+      "cliente": "·",
+      "sensivel": true
+    },
+    "metas.ver": {
+      "assunto": "Metas e caixa da empresa (metas, dívidas, equilíbrio, fluxo de caixa do ano)",
+      "acao": "Ver, lançar, editar e apagar",
+      "condicao": "Da planilha de metas da Manuela (17/12/2026)",
       "socio": "pode",
       "auxiliar": "·",
       "cliente": "·",

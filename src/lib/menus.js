@@ -30,12 +30,17 @@ export const TELAS = {
   orcamento: { titulo: 'Orçamento', curto: 'Orçam.', icone: 'orcamento' },
   pagamentos: { titulo: 'Financeiro', curto: 'Financeiro', icone: 'pagamento' },
   receber: { titulo: 'Medições a receber', curto: 'Receber', icone: 'pagamento' },
-  // Financeiro da empresa (16/12/2026, vindo do Gestão MPA antigo): só sócios.
-  finVisao: { titulo: 'Visão financeira', curto: 'Visão', icone: 'caixa' },
+  // Financeiro e Comercial da empresa (16-17/12/2026, vindos do Gestão MPA antigo): só sócios.
+  // Uma tela por assunto, com abas no topo: as abas são subtelas (SUBTELAS) da primeira.
+  finVisao: { titulo: 'Financeiro', curto: 'Financeiro', icone: 'caixa' },
   finPagar: { titulo: 'Contas a pagar', curto: 'Pagar', icone: 'pagamento' },
   finReceber: { titulo: 'Contas a receber', curto: 'Receber', icone: 'pagamento' },
   finFluxo: { titulo: 'Fluxo de caixa', curto: 'Fluxo', icone: 'fin' },
   finCadastros: { titulo: 'Cadastros', curto: 'Cadastros', icone: 'lista' },
+  comFunil: { titulo: 'Comercial', curto: 'Comercial', icone: 'equipe' },
+  comRetornos: { titulo: 'Retornos', curto: 'Retornos', icone: 'tarefa' },
+  agenda: { titulo: 'Tarefas', curto: 'Tarefas', icone: 'tarefa' },
+  metas: { titulo: 'Metas e caixa', curto: 'Metas', icone: 'fin' },
   faturamento: { titulo: 'Faturamento', curto: 'Faturam.', icone: 'pagamento' },
   cotacoes: { titulo: 'Compras', curto: 'Compras', icone: 'compras' },
   financeiro: { titulo: 'Custos da obra', curto: 'Custos', icone: 'fin' },
@@ -65,8 +70,10 @@ export const MENUS = {
     // Dashboard geral na tela inicial; Gestão de Obras e Planejamento saíram do menu (pedido da sócia
     // em 28/11/2026; o código continua no projeto). O Financeiro voltou no mesmo dia como "Custos da obra".
     // Tarefas saiu do app em 08/12/2026 (pedido da sócia; o código continua no projeto). Medições no lugar.
+    // 17/12/2026 (pedido da sócia): saíram Faturamento, Fotos (as fotos ficam no diário) e Medições a
+    // receber (está em Contas a receber); Financeiro e Comercial viraram uma tela cada, com abas no topo.
     barra: ['inicio', 'diario', 'cronograma', 'medicoes'],
-    mais: ['painel', 'finVisao', 'finPagar', 'finReceber', 'finFluxo', 'finCadastros', 'receber', 'evolucao', 'orcamento', 'servicos', 'contratados', 'cotacoes', 'financeiro', 'faturamento', 'fotos', 'obras', 'usuarios', 'perfil'],
+    mais: ['obras', 'finVisao', 'metas', 'comFunil', 'agenda', 'financeiro', 'cotacoes', 'orcamento', 'evolucao', 'servicos', 'contratados', 'painel', 'usuarios', 'perfil'],
   },
   // Teto da Equipe: tudo o que algum módulo dá. Cada pessoa vê só os módulos dela (menuDoUsuario).
   auxiliar: {
@@ -77,15 +84,15 @@ export const MENUS = {
     // Orçamento só com o valor ENG. por etapa e o total, nunca o MO (quadro, 24/11/2026);
     // previsto × executado em Evolução, sem custo (quadro, 24/11/2026).
     // Tela inicial = o Dashboard da obra dele (28/11/2026), no lugar do antigo Avanço.
-    barra: ['inicio', 'pagamentos', 'diario', 'fotos'],
+    barra: ['inicio', 'pagamentos', 'diario', 'cronograma'],
     // Cronograma só ver (30/11/2026): datas planejadas e realizadas de cada etapa.
-    mais: ['cronograma', 'evolucao', 'orcamento', 'cotacoes', 'perfil'],
+    mais: ['evolucao', 'orcamento', 'cotacoes', 'perfil'],
   },
   arquiteta: {
     // Só acompanhamento (30/11/2026): cronograma (só ver), diários aprovados e fotos. Nada de
     // valores: no banco ela não lê medições, orçamento, valores, compras nem custos.
-    barra: ['inicio', 'cronograma', 'diario', 'fotos'],
-    mais: ['perfil'],
+    barra: ['inicio', 'cronograma', 'diario', 'perfil'],
+    mais: [],
   },
 }
 
@@ -104,6 +111,11 @@ export const SUBTELAS = {
   diarioDia: ['diario', 'meusDiarios', 'hoje'],
   medicao: ['medicoes', 'pagamentos'],
   fichaObra: ['obras'],
+  finPagar: ['finVisao'],
+  finReceber: ['finVisao'],
+  finCadastros: ['finVisao'],
+  finFluxo: ['finVisao'],
+  comRetornos: ['comFunil'],
   editarServico: ['cronograma'],
 }
 
@@ -142,7 +154,14 @@ export function podeAbrir(perfil, tela, bloqueadas = [], modulos = []) {
 }
 
 // Telas que funcionam sem nenhuma obra cadastrada. As outras pedem para cadastrar a primeira.
-const TELAS_SEM_OBRA = ['inicio', 'receber', 'finVisao', 'finPagar', 'finReceber', 'finFluxo', 'finCadastros', 'obras', 'contratados', 'usuarios', 'perfil', 'mais', 'gestao', 'faturamento']
+const TELAS_SEM_OBRA = ['inicio', 'receber', 'finVisao', 'finPagar', 'finReceber', 'finFluxo', 'finCadastros', 'comFunil', 'comRetornos', 'agenda', 'metas', 'obras', 'contratados', 'usuarios', 'perfil', 'mais', 'gestao', 'faturamento']
+
+// O seletor de obra no topo só aparece nas telas de UMA obra (pedido da sócia em 17/12/2026):
+// nas da empresa (Financeiro, Comercial, Obras, Início do sócio...) ele some.
+export function mostraSeletorDeObra(perfil, tela, params = {}) {
+  if (tela === 'inicio' || tela === 'perfil' || tela === 'mais') return perfil !== 'socio' && tela === 'inicio'
+  return telaPrecisaDeObra(tela, params) && tela !== 'fichaObra'
+}
 
 export function telaPrecisaDeObra(tela, params = {}) {
   if (tela === 'fichaObra') return !params.nova

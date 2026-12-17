@@ -5,6 +5,7 @@ import { useDados } from '../lib/DadosContext'
 import { NOMES_TIPO_CENTRO, TIPOS_CENTRO, TIPOS_LANCAMENTO, nomeCentro, somarValores } from '../lib/financeiro'
 import { dataBR } from '../lib/datas'
 import { reais } from '../lib/formato'
+import { tipoDaContaFixa } from '../lib/parcelas'
 import { FormCategoria, FormCentro, FormContaFixa, FormContato } from './formularios-fin'
 
 const ABAS = [
@@ -39,11 +40,12 @@ export function Cadastros() {
       : porTipo(lista, (tipo, itens) => (
         <Grupo key={tipo} cor={COR_TIPO_LANCAMENTO[tipo]} nome={tipo === 'despesa' ? 'Despesas fixas' : 'Receitas fixas'}
           info={`${itens.length} · ${reais(somarValores(itens))} por mês`}
-          cabecalho={['Descrição', 'Valor', 'Todo dia', 'Categoria', 'Centro de custo', 'Período']}>
+          cabecalho={['Descrição', 'Valor', 'Tipo', 'Todo dia', 'Categoria', 'Centro de custo', 'Período']}>
           {itens.map((r) => (
             <tr key={r.id}>
               <td className="f-tit"><button className="f-abrir" onClick={abrir({ fixa: r })}>{r.descricao}</button></td>
               <td className="f-valor">{reais(r.valor)}</td>
+              <td className="f-c-slate">{r.tipo === 'despesa' ? tipoDaContaFixa(r) : (r.parcelas ? 'Parcelada' : 'Recorrente')}</td>
               <td>{r.dia}</td>
               <td className="f-esq f-c-slate">{nome('categorias', r.categoria_id)?.nome ?? '—'}</td>
               <td className="f-esq f-c-slate">{nomeCentro(nome('centros_custo', r.centro_id)) || '—'}</td>

@@ -101,7 +101,7 @@ export function VisaoFinanceira({ goto }) {
 
       <div className="f-widgets">
         <section className="f-w f-span4">
-          <h3>Saldo em {nomeMes} <button className="f-btn f-btn-sm" onClick={() => goto('fluxo')}>Fluxo de caixa</button></h3>
+          <h3>Saldo em {nomeMes}</h3>
           <GraficoSaldo dias={dias} />
         </section>
 

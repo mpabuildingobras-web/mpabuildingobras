@@ -4,7 +4,7 @@ import { ErroDeTela } from '../components/ErroDeTela'
 import { PuxarParaAtualizar } from '../components/PuxarParaAtualizar'
 import { SeletorObra } from '../components/SeletorObra'
 import { useObra } from '../lib/ObraContext'
-import { PERFIS, SUBTELAS, TELAS, itensDaBarra, menuDoUsuario, podeAbrir, telaDoMenu, telaInicial, telaPrecisaDeObra } from '../lib/menus'
+import { PERFIS, SUBTELAS, TELAS, itensDaBarra, menuDoUsuario, mostraSeletorDeObra, podeAbrir, telaDoMenu, telaInicial, telaPrecisaDeObra } from '../lib/menus'
 import { HOJE } from '../lib/dados'
 import { pode } from '../lib/permissoes'
 import { Perfil } from '../screens/cadastros'
@@ -29,6 +29,9 @@ import { Tarefas } from '../screens/tarefas'
 import { Usuarios } from '../screens/usuarios'
 
 // Uma shell para os três perfis: o menu de cada um vem de lib/menus.js.
+// Financeiro e Comercial trocam de tela pelas abas do topo: não precisam do "Voltar".
+const TELAS_COM_ABAS = ['finVisao', 'comFunil']
+
 export default function Shell({ usuario, onSair }) {
   const perfil = usuario.role
   const bloqueadas = usuario.telas_bloqueadas ?? []
@@ -94,7 +97,11 @@ export default function Shell({ usuario, onSair }) {
     case 'finPagar':
     case 'finReceber':
     case 'finFluxo':
-    case 'finCadastros': body = <FinanceiroEmpresa tela={telaAtual} goto={goto} usuario={usuario} />; break
+    case 'finCadastros':
+    case 'comFunil':
+    case 'comRetornos':
+    case 'metas':
+    case 'agenda': body = <FinanceiroEmpresa tela={telaAtual} goto={goto} usuario={usuario} />; break
     default: body = null
   }
 
@@ -129,7 +136,9 @@ export default function Shell({ usuario, onSair }) {
       <PuxarParaAtualizar aoAtualizar={atualizar}>
         <header className="topo">
           <img className="topo-icone so-celular" src="/icone-mpa.png" alt="MPA Building" />
-          <SeletorObra />
+          {mostraSeletorDeObra(perfil, telaAtual, route.params)
+            ? <SeletorObra />
+            : <span className="topo-titulo so-celular">{TELAS[telaDoMenu(perfil, telaAtual, bloqueadas, modulos)]?.titulo ?? ''}</span>}
           <div className="topo-usuario so-computador-flex">
             <span className="topo-usuario-nome"><strong>{usuario.nome}</strong><span>{PERFIS[perfil].rotulo}</span></span>
             <span className="avatar" aria-hidden="true">{iniciais(usuario.nome)}</span>
@@ -138,7 +147,7 @@ export default function Shell({ usuario, onSair }) {
         </header>
         {/* Trocar de obra remonta o conteúdo: nada da obra anterior sobra na tela. */}
         <div key={chaveConteudo} onInput={() => { digitouEm.current = chaveConteudo }}>
-          {SUBTELAS[telaAtual] && <button className="btn-voltar" onClick={() => goto(doMenu)}>‹ Voltar para {TELAS[doMenu].titulo}</button>}
+          {SUBTELAS[telaAtual] && !TELAS_COM_ABAS.includes(doMenu) && <button className="btn-voltar" onClick={() => goto(doMenu)}>‹ Voltar para {TELAS[doMenu].titulo}</button>}
           <ErroDeTela>{body}</ErroDeTela>
         </div>
       </PuxarParaAtualizar>

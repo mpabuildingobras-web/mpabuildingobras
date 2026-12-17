@@ -63,9 +63,14 @@ export function planoDeExclusao(conta, lancamentos, recorrencia, modo) {
 
 export const REPETICOES = [
   { chave: 'unica', nome: 'Única' },
+  { chave: 'fixa', nome: 'Despesa fixa' },
   { chave: 'recorrente', nome: 'Recorrente' },
   { chave: 'parcelada', nome: 'Parcelada' },
 ]
+// Despesa fixa (17/12/2026, pedido da Manuela): é a recorrente que é custo fixo da empresa e entra em
+// Metas e caixa. Recorrente que não é custo fixo (ex.: parcela de carro sem fim) não entra. Receita não tem.
+export const repeticoesPara = (tipo) => (tipo === 'despesa' ? REPETICOES : REPETICOES.filter((r) => r.chave !== 'fixa'))
+export const tipoDaContaFixa = (r) => (r?.parcelas ? 'Parcelada' : r?.custo_fixo ? 'Despesa fixa' : 'Recorrente')
 export const MAX_PARCELAS = 120
 
 // Vencimento da parcela `n` (a 1ª é o próprio vencimento); dia 31 em mês de 30 cai no dia 30.
@@ -98,12 +103,13 @@ export function contaFixaDoLancamento(c, repeticao, parcelas, numero = 1) {
     fim: parcelada ? vencimentoDaParcela(c.vencimento, Number(parcelas) - Number(numero) + 1) : null,
     parcelas: parcelada ? Number(parcelas) : null,
     categoria_id: c.categoria_id, centro_id: c.centro_id, contato_id: c.contato_id, conta_id: c.conta_id ?? null,
+    custo_fixo: repeticao === 'fixa' && c.tipo === 'despesa',
   }
 }
 
 // Dica embaixo da Repetição quando a conta já existe: o que vai acontecer com os próximos meses.
 export function resumoDaConversao(c, repeticao, parcelas, numero) {
-  if (repeticao === 'recorrente') return `A partir desta conta, ela se repete todo dia ${diaDoMes(c.vencimento) ?? '—'}. Os próximos meses aparecem sozinhos.`
+  if (repeticao === 'recorrente' || repeticao === 'fixa') return `A partir desta conta, ela se repete todo dia ${diaDoMes(c.vencimento) ?? '—'}. Os próximos meses aparecem sozinhos.`
   if (repeticao !== 'parcelada' || faltaNaRepeticao('parcelada', parcelas, numero)) return 'Diga qual parcela é esta e quantas são no total.'
   const faltam = Number(parcelas) - Number(numero)
   if (faltam === 0) return `Esta é a última parcela (${numero} de ${parcelas}). Nenhuma outra será criada.`
@@ -121,11 +127,13 @@ export const totalDasParcelas = (valor, parcelas) => (centavos(valor) * Number(p
 export function mensagemDoLancamento({ conta, repeticao, parcelas, numero, receita }) {
   const nome = receita ? 'Receita' : 'Despesa'
   if (conta && repeteNoLancamento(conta, repeticao)) {
+    if (repeticao === 'fixa') return `${nome} agora é despesa fixa e entra em Metas e caixa.`
     return repeticao === 'parcelada' ? `${nome} salva como parcela ${numero} de ${parcelas}.` : `${nome} agora é recorrente.`
   }
   if (conta) return `${nome} salva.`
   if (repeticao === 'parcelada') return `${nome} em ${parcelas} parcelas criada. As próximas parcelas aparecem mês a mês.`
   if (repeticao === 'recorrente') return `${nome} recorrente criada.`
+  if (repeticao === 'fixa') return 'Despesa fixa criada. Ela já entra em Metas e caixa.'
   return `${nome} criada.`
 }
 
@@ -144,7 +152,7 @@ export function numeroDaParcela(lancamento, recorrencia) {
 export function rotuloRepeticao(lancamento, recorrencia) {
   if (!lancamento?.recorrencia_id) return ''
   const p = numeroDaParcela(lancamento, recorrencia)
-  return p ? `Parcela ${p.n}/${p.total}` : 'Recorrente'
+  return p ? `Parcela ${p.n}/${p.total}` : recorrencia?.custo_fixo ? 'Despesa fixa' : 'Recorrente'
 }
 
 // O nome que aparece embaixo da conta: na despesa, a conta bancária de onde sai; na receita, o cliente que pagou.

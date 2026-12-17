@@ -22,7 +22,7 @@ function exemplo() {
   ]
   const conta = { id: novoId(), nome: 'Conta corrente', saldo_inicial: 20000, saldo_em: '2026-10-01', created_at: agora() }
   const fixa = { id: novoId(), tipo: 'despesa', descricao: 'Aluguel do depósito', valor: 1100, dia: 10, inicio: '2026-09-10', fim: null,
-    categoria_id: categorias[2].id, centro_id: centros[0].id, contato_id: null, ativa: true, gerada_ate: null, parcelas: null, conta_id: conta.id, created_at: agora() }
+    categoria_id: categorias[2].id, centro_id: centros[0].id, contato_id: null, ativa: true, gerada_ate: null, parcelas: null, conta_id: conta.id, custo_fixo: true, created_at: agora() }
   const l = (tipo, descricao, valor, vencimento, pago_em, categoria, centro, contato = null) => ({
     id: novoId(), tipo, descricao, valor, vencimento, pago_em, categoria_id: categoria.id, centro_id: centro.id,
     contato_id: contato?.id ?? null, recorrencia_id: null, observacao: null, conta_id: tipo === 'despesa' ? conta.id : null,
@@ -35,7 +35,38 @@ function exemplo() {
     l('despesa', 'Prestador Exemplo', 2400, '2026-11-07', null, categorias[0], centros[1], contatos[0]),
     l('despesa', 'Combustível', 350, '2026-10-30', null, categorias[3], centros[2]),
   ]
-  return { categorias, centros_custo: centros, contatos, contas_bancarias: [conta], recorrencias: [fixa], lancamentos, obras: [obra], empresa: [] }
+  const cliente = (nome, etapa, valor, origem, extra = {}) => ({
+    id: novoId(), nome, telefone: '(19) 90000-0000', email: null, condominio: null, bairro: 'Cambuí', cidade: 'Campinas', tipo: 'reforma',
+    valor_estimado: valor, origem, parceiro_id: null, etapa, motivo_perda: null, fechado_em: etapa === 'contrato' ? '2026-12-01' : null,
+    proxima_acao: null, proxima_data: null, observacoes: null, responsavel: 'manu', created_at: agora(), cep: null, endereco: null,
+    complemento: null, indicado_por: null, ...extra,
+  })
+  const com_clientes = [
+    cliente('Cliente Exemplo A', 'proposta', 120000, 'bni', { proxima_acao: 'Enviar estudo de viabilidade', proxima_data: '2026-12-18' }),
+    cliente('Cliente Exemplo B', 'proposta', 85000, 'arquiteta'),
+    cliente('Cliente Exemplo C', 'contrato', 150000, 'instagram'),
+  ]
+  const com_historico = com_clientes.map((c) => ({ id: novoId(), cliente_id: c.id, de: null, para: c.etapa, data: '2026-11-20', motivo_perda: null, created_at: agora() }))
+  const com_retornos = [{ id: novoId(), cliente_id: com_clientes[1].id, titulo: 'Ligar para saber da proposta', data: '2026-12-19', responsavel: 'henrique', feito: false, created_at: agora() }]
+  const agenda = [
+    { id: novoId(), titulo: 'Conferir entrega do porcelanato', obra_id: obra.id, responsavel: 'manu', data: '2026-12-18', hora: '09:00', prioridade: 'alta', situacao: 'a_fazer', observacao: null, created_at: agora() },
+    { id: novoId(), titulo: 'Renovar seguro do Saveiro', obra_id: null, responsavel: 'henrique', data: '2026-12-22', hora: null, prioridade: 'media', situacao: 'a_fazer', observacao: null, created_at: agora() },
+  ]
+  // Metas e caixa: números de exemplo (os reais ficam só no banco).
+  const divida = { id: novoId(), credor: 'Credor Exemplo', valor_total: 10000, pago_antes: 2500, contato_id: null, created_at: agora() }
+  const meta = (descricao, prazo, ate, situacao, extra = {}) => ({ id: novoId(), descricao, prazo, ate, situacao, divida_id: null, ordem: 0, created_at: agora(), ...extra })
+  const metas = [
+    meta('Quitar a dívida de exemplo', 'Curto prazo', '3 meses', 'Não iniciada', { divida_id: divida.id }),
+    meta('Fechar o financeiro todo mês com a margem de cada obra', 'Curto prazo', '3 meses', 'Em andamento'),
+    meta('Contratar estagiário', 'Médio prazo', '6 meses', 'Não iniciada'),
+    meta('Rodar 6 obras ao mesmo tempo', 'Longo prazo', '1 ano', 'Não iniciada'),
+  ]
+  const metas_parametros = [{ id: 1, diaria: 150, dias_semana: 5, semanas_mes: 4.33, diaristas: 2, duracao_meses: 3, empreitadas: 0, multiplicador: 1.5,
+    materiais: 40000, honorario: 0.1, outros_custos: 3000, imposto: 0.155, lucro_desejado: 5000, reserva_meses: 3, capacidade: 3, saldo_inicial: 20000 }]
+  obra.data_inicio = '2026-10-01'; obra.data_entrega = '2027-03-31'
+  return { metas, metas_dividas: [divida], metas_parametros, metas_meses: [{ mes: '2027-06-01', obras_ativas: 3 }],
+    categorias, centros_custo: centros, contatos, contas_bancarias: [conta], recorrencias: [fixa], lancamentos, obras: [obra], empresa: [],
+    com_clientes, com_historico, com_retornos, com_parceiros: [], agenda }
 }
 
 let tabelas = null

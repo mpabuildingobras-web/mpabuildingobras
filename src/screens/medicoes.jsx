@@ -233,7 +233,7 @@ function VerMedicao({ orcamento, medicoes, m, socio, podeExcluir, recarregar, go
   const vencida = m.status === STATUS_MEDICAO.fechada && m.vencimento < HOJE
   const ultima = m.numero === Math.max(...medicoes.map((x) => x.numero))
   const excluir = () => rodar(async () => {
-    if (!window.confirm(`Excluir a Medição ${m.numero}? A porcentagem medida volta para os serviços, e a conta a receber dela sai do Gestão MPA. Não dá para desfazer.`)) return
+    if (!window.confirm(`Excluir a Medição ${m.numero}? A porcentagem medida volta para os serviços, e a conta a receber dela sai do Financeiro. Não dá para desfazer.`)) return
     const r = await excluirMedicao(m.id)
     if (r.erro) { avisar(r.erro); return }
     goto('medicoes')

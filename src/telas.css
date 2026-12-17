@@ -1605,3 +1605,7 @@ button.item:hover, .dash-obra:hover { transform: none; box-shadow: 0 4px 16px rg
   .aditivo-form .full { grid-column: 1 / -1; }
 }
 @media (min-width: 900px) { .obras-secao { padding: 0 32px; } }
+
+/* Topo sem seletor de obra (telas da empresa, 17/12/2026): só o nome da tela, no celular. */
+.topo-titulo { flex: 1; min-width: 0; font-weight: 600; font-size: 16px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 900px) { .topo { justify-content: flex-end; } }

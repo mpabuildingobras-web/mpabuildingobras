@@ -17,13 +17,20 @@ export const COLUNAS = {
   centros_custo: ['nome', 'tipo', 'obra_id', 'ativo'],
   contatos: ['nome', 'telefone', 'observacao', 'documento'],
   // gerada_ate fica de fora de propósito: só a criação automática das contas fixas grava (dados.js).
-  recorrencias: ['tipo', 'descricao', 'valor', 'dia', 'inicio', 'fim', 'categoria_id', 'centro_id', 'contato_id', 'ativa', 'parcelas', 'conta_id'],
+  recorrencias: ['tipo', 'descricao', 'valor', 'dia', 'inicio', 'fim', 'categoria_id', 'centro_id', 'contato_id', 'ativa', 'parcelas', 'conta_id', 'custo_fixo'],
   lancamentos: ['tipo', 'descricao', 'valor', 'vencimento', 'pago_em', 'categoria_id', 'centro_id', 'contato_id', 'recorrencia_id', 'observacao', 'conta_id'],
+  // Metas e caixa (17/12/2026)
+  metas: ['descricao', 'prazo', 'ate', 'situacao', 'divida_id', 'ordem'],
+  metas_dividas: ['credor', 'valor_total', 'pago_antes', 'contato_id'],
+  metas_parametros: ['diaria', 'dias_semana', 'semanas_mes', 'diaristas', 'duracao_meses', 'empreitadas', 'multiplicador', 'materiais',
+    'honorario', 'outros_custos', 'imposto', 'lucro_desejado', 'reserva_meses', 'capacidade', 'saldo_inicial'],
+  metas_meses: ['mes', 'obras_ativas'],
 }
 
 // Colunas de data, número ou ligação: vazio vira "nada" (null), porque o banco não aceita texto vazio nelas.
 const SEM_TEXTO_VAZIO = new Set(['valor_estimado', 'parceiro_id', 'fechado_em', 'proxima_data', 'data', 'hora', 'obra_id', 'motivo_perda',
-  'saldo_inicial', 'saldo_em', 'valor', 'dia', 'inicio', 'fim', 'vencimento', 'pago_em', 'categoria_id', 'centro_id', 'contato_id', 'recorrencia_id'])
+  'saldo_inicial', 'saldo_em', 'valor', 'dia', 'inicio', 'fim', 'vencimento', 'pago_em', 'categoria_id', 'centro_id', 'contato_id', 'recorrencia_id',
+  'ate', 'divida_id', 'obras_ativas'])
 
 // Só as colunas conhecidas da tabela, e só as que vieram no objeto.
 export function camposParaGravar(tabela, linha) {

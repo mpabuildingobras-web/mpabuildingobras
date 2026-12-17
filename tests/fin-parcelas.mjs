@@ -2,7 +2,7 @@
 import {
   nomeDeQuem,
   MODOS_EXCLUSAO, REPETICOES, contaFixaDoLancamento, escolhasDeExclusao, faltaNaRepeticao, fixaDaConta, mensagemDoLancamento, mesJaCriado,
-  numeroDaParcela, perguntaDeExclusao, planoDeExclusao, podeEscolherRepeticao, repeteNoLancamento, resumoDaConversao, rotuloRepeticao, temParcelas, totalDasParcelas, vencimentoDaParcela,
+  numeroDaParcela, repeticoesPara, tipoDaContaFixa, perguntaDeExclusao, planoDeExclusao, podeEscolherRepeticao, repeteNoLancamento, resumoDaConversao, rotuloRepeticao, temParcelas, totalDasParcelas, vencimentoDaParcela,
 } from '../src/fin/lib/parcelas.js'
 
 let ok = 0
@@ -53,7 +53,9 @@ conferir('fim que já era antes não muda',
   planoDeExclusao(jan, lista, { ...fixa, fim: '2026-12-31' }, 'proximas').recorrencia, null)
 
 // ---------- Repetição no lançamento novo ----------
-conferir('três repetições, na ordem do Falcon', REPETICOES.map((r) => r.chave), ['unica', 'recorrente', 'parcelada'])
+conferir('quatro repetições: única, despesa fixa, recorrente, parcelada', REPETICOES.map((r) => r.chave), ['unica', 'fixa', 'recorrente', 'parcelada'])
+conferir('receita não tem despesa fixa', repeticoesPara('receita').map((r) => r.chave), ['unica', 'recorrente', 'parcelada'])
+conferir('tipo da conta fixa', [tipoDaContaFixa({ parcelas: 3 }), tipoDaContaFixa({ custo_fixo: true }), tipoDaContaFixa({ custo_fixo: false })], ['Parcelada', 'Despesa fixa', 'Recorrente'])
 conferir('parcela 1 é o próprio vencimento', vencimentoDaParcela('2026-12-10', 1), '2026-12-10')
 conferir('parcela 10 de dezembro cai em setembro do ano que vem', vencimentoDaParcela('2026-12-10', 10), '2027-09-10')
 conferir('dia 31 em fevereiro cai no último dia', vencimentoDaParcela('2027-01-31', 2), '2027-02-28')
@@ -62,7 +64,9 @@ conferir('parcelada pede de 2 a 120', [faltaNaRepeticao('parcelada', '1'), falta
   ['Escolha de 2 a 120 parcelas.', 'Escolha de 2 a 120 parcelas.', null])
 const novo = { tipo: 'despesa', descricao: 'Saveiro TESTE', valor: 1000, vencimento: '2026-12-10', categoria_id: 'c', centro_id: null, contato_id: 'f', conta_id: 'b', pago_em: null }
 conferir('recorrente vira conta fixa sem fim', contaFixaDoLancamento(novo, 'recorrente', ''),
-  { tipo: 'despesa', descricao: 'Saveiro TESTE', valor: 1000, dia: 10, inicio: '2026-12-10', fim: null, parcelas: null, categoria_id: 'c', centro_id: null, contato_id: 'f', conta_id: 'b' })
+  { tipo: 'despesa', descricao: 'Saveiro TESTE', valor: 1000, dia: 10, inicio: '2026-12-10', fim: null, parcelas: null, categoria_id: 'c', centro_id: null, contato_id: 'f', conta_id: 'b', custo_fixo: false })
+conferir('despesa fixa vira conta fixa marcada como custo fixo', [contaFixaDoLancamento(novo, 'fixa', '').custo_fixo, contaFixaDoLancamento(novo, 'fixa', '').fim, contaFixaDoLancamento({ ...novo, tipo: 'receita' }, 'fixa', '').custo_fixo], [true, null, false])
+conferir('rótulo da despesa fixa', rotuloRepeticao({ recorrencia_id: 'r1', vencimento: '2026-12-10' }, { id: 'r1', inicio: '2026-12-10', fim: null, parcelas: null, custo_fixo: true }), 'Despesa fixa')
 conferir('parcelada em 10 termina na 10ª', contaFixaDoLancamento(novo, 'parcelada', '10').fim, '2027-09-10')
 conferir('parcelada guarda quantas são', contaFixaDoLancamento(novo, 'parcelada', '10').parcelas, 10)
 const r10 = { id: 'r1', inicio: '2026-12-10', fim: '2027-09-10', parcelas: 10 }

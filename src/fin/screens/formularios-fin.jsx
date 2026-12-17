@@ -11,8 +11,8 @@ import { dataBR } from '../lib/datas'
 import { mostrarValor, reais, valorDigitado } from '../lib/formato'
 import { documentoParaSalvar, faltaNoRecibo, formatarDocumento, nomeDoArquivo, pdfDoRecibo } from '../lib/recibo'
 import {
-  MAX_PARCELAS, REPETICOES, contaFixaDoLancamento, escolhasDeExclusao, faltaNaRepeticao, fixaDaConta, mensagemDoLancamento, numeroDaParcela,
-  perguntaDeExclusao, podeEscolherRepeticao, repeteNoLancamento, resumoDaConversao, totalDasParcelas, vencimentoDaParcela,
+  MAX_PARCELAS, contaFixaDoLancamento, escolhasDeExclusao, faltaNaRepeticao, fixaDaConta, mensagemDoLancamento, numeroDaParcela,
+  perguntaDeExclusao, podeEscolherRepeticao, repeticoesPara, repeteNoLancamento, resumoDaConversao, totalDasParcelas, vencimentoDaParcela,
 } from '../lib/parcelas'
 import { Acoes, useSalvar } from './formularios'
 
@@ -173,10 +173,12 @@ export function FormConta({ conta, tipo, onFechar, aviso }) {
 
           {podeEscolherRepeticao(conta) && (
             <Campo rotulo="Repetição" cheio dica={converte ? resumoDaConversao(c, repeticao, parcelas, numero)
-              : repeticao === 'recorrente'
-                ? `Repete todo dia ${diaDoMes(c.vencimento) ?? '—'}, a partir deste vencimento, até você excluir ou pôr um fim em Cadastros › Contas fixas.`
+              : repeticao === 'fixa'
+                ? `Custo fixo da empresa: repete todo dia ${diaDoMes(c.vencimento) ?? '—'} e entra em Metas e caixa.`
+                : repeticao === 'recorrente'
+                ? `Repete todo dia ${diaDoMes(c.vencimento) ?? '—'}, a partir deste vencimento, até você excluir ou pôr um fim em Cadastros › Contas fixas. Não entra no custo fixo de Metas.`
                 : repeticao === 'parcelada' ? resumoParcelas : undefined}>
-              <Escolha rotulo="Repetição" valor={repeticao} onMudar={setRepeticao} opcoes={REPETICOES} />
+              <Escolha rotulo="Repetição" valor={repeticao} onMudar={setRepeticao} opcoes={repeticoesPara(c.tipo)} />
             </Campo>
           )}
           {converte && repeticao === 'parcelada' && (
@@ -243,7 +245,7 @@ export function FormContaFixa({ fixa, onFechar, aviso }) {
   const { dados, hoje } = useDados()
   const [f, setF] = useState(() => fixa ?? {
     tipo: 'despesa', descricao: '', valor: '', dia: diaDoMes(hoje), inicio: hoje, fim: null, categoria_id: null, centro_id: null, contato_id: null,
-    conta_id: dados.contas_bancarias[0]?.id ?? null,
+    conta_id: dados.contas_bancarias[0]?.id ?? null, custo_fixo: true,
   })
   const [novoNome, setNovoNome] = useState('')
   const { ocupado, erro, salvar } = useSalvar(onFechar, aviso)
@@ -281,6 +283,12 @@ export function FormContaFixa({ fixa, onFechar, aviso }) {
           <Campo rotulo="Categoria"><SelCategoria tipo={f.tipo} valor={f.categoria_id} onMudar={muda('categoria_id')} /></Campo>
           <Campo rotulo="Centro de custo"><SelCentro valor={f.centro_id} onMudar={muda('centro_id')} /></Campo>
           <CampoQuem dono={f} muda={muda} novoNome={novoNome} onNovoNome={setNovoNome} cheio />
+          {f.tipo === 'despesa' && !f.parcelas && (
+            <Campo rotulo="Tipo de despesa" cheio dica={f.custo_fixo ? 'Custo fixo da empresa: entra em Metas e caixa.' : 'Repete todo mês, mas não entra no custo fixo de Metas.'}>
+              <Escolha rotulo="Tipo de despesa" valor={f.custo_fixo ? 'fixa' : 'recorrente'} onMudar={(v) => setF({ ...f, custo_fixo: v === 'fixa' })}
+                opcoes={[{ chave: 'fixa', nome: 'Despesa fixa' }, { chave: 'recorrente', nome: 'Recorrente' }]} />
+            </Campo>
+          )}
           {fixa && <p className="f-campo-dica f-cheio" style={{ margin: 0 }}>Ao salvar, as contas dela ainda em aberto, de hoje em diante, ficam com a descrição, o valor e os cadastros novos.</p>}
         </div>
         {erro && <p className="f-erro-geral">{erro}</p>}
@@ -341,7 +349,7 @@ export function FormCentro({ centro, onFechar, aviso }) {
           <Campo rotulo="Obra do app" dica="Liga as contas deste centro à obra (medições e pagamentos de prestador caem aqui).">
             <select className="f-ipt" value={obraSel} onChange={(e) => setObraSel(e.target.value)}>
               <option value="">Não ligar a nenhuma obra</option>
-              {dados.obras.map((o) => <option key={o.id} value={o.id}>{o.codigo} · {o.nome}{o.situacao === 'Concluída' ? ' (concluída)' : ''}</option>)}
+              {dados.obras.map((o) => <option key={o.id} value={o.id}>{o.codigo} · {o.nome}{o.situacao === 'concluida' ? ' (concluída)' : ''}</option>)}
             </select>
           </Campo>
         )}

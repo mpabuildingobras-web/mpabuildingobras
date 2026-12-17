@@ -323,7 +323,8 @@
     "created_at",
     "gerada_ate",
     "parcelas",
-    "conta_id"
+    "conta_id",
+    "custo_fixo"
   ],
   "lancamentos": [
     "id",
@@ -409,5 +410,46 @@
     "situacao",
     "observacao",
     "created_at"
+  ],
+  "metas": [
+    "id",
+    "descricao",
+    "prazo",
+    "ate",
+    "situacao",
+    "divida_id",
+    "ordem",
+    "created_at"
+  ],
+  "metas_dividas": [
+    "id",
+    "credor",
+    "valor_total",
+    "pago_antes",
+    "contato_id",
+    "created_at"
+  ],
+  "metas_parametros": [
+    "id",
+    "diaria",
+    "dias_semana",
+    "semanas_mes",
+    "diaristas",
+    "duracao_meses",
+    "empreitadas",
+    "multiplicador",
+    "materiais",
+    "honorario",
+    "outros_custos",
+    "imposto",
+    "lucro_desejado",
+    "reserva_meses",
+    "capacidade",
+    "saldo_inicial",
+    "updated_at"
+  ],
+  "metas_meses": [
+    "mes",
+    "obras_ativas"
   ]
 }

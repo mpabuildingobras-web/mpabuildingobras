@@ -1,5 +1,5 @@
 // Quem vê o quê no menu. Errar aqui é mostrar dinheiro para quem não pode.
-import { LISTA_MODULOS, MENUS, PERFIS, TELAS, TELAS_COM_DINHEIRO, TELAS_SO_SOCIO, itensDaBarra, menuDoUsuario, podeAbrir, telaInicial } from '../src/lib/menus.js'
+import { LISTA_MODULOS, MENUS, PERFIS, TELAS, TELAS_COM_DINHEIRO, TELAS_SO_SOCIO, itensDaBarra, menuDoUsuario, mostraSeletorDeObra, podeAbrir, telaInicial } from '../src/lib/menus.js'
 
 let ok = 0
 let tot = 0
@@ -19,8 +19,15 @@ const telasDe = (perfil) => [...MENUS[perfil].barra, ...MENUS[perfil].mais]
 
 conferir('cliente não abre tela só de sócio',
   telasDe('cliente').filter((t) => TELAS_SO_SOCIO.includes(t)), [])
-conferir('só o sócio abre o Faturamento',
-  Object.keys(MENUS).filter((p) => podeAbrir(p, 'faturamento', [], LISTA_MODULOS)), ['socio'])
+// 17/12/2026: Faturamento, Fotos e Medições a receber saíram do app (pedido da sócia).
+conferir('ninguém abre mais Faturamento, Fotos nem Medições a receber',
+  Object.keys(MENUS).filter((p) => ['faturamento', 'fotos', 'receber'].some((t) => podeAbrir(p, t, [], LISTA_MODULOS))), [])
+conferir('só o sócio abre o Financeiro, as Metas, o Comercial e as Tarefas da empresa (com as abas)',
+  Object.keys(MENUS).filter((p) => ['finVisao', 'finPagar', 'finReceber', 'finCadastros', 'comFunil', 'comRetornos', 'agenda', 'metas'].some((t) => podeAbrir(p, t, [], LISTA_MODULOS))), ['socio'])
+conferir('seletor de obra: aparece no diário, some no Financeiro, no Comercial e no Início do sócio',
+  [mostraSeletorDeObra('socio', 'diario'), mostraSeletorDeObra('socio', 'finVisao'), mostraSeletorDeObra('socio', 'comFunil'), mostraSeletorDeObra('socio', 'metas'),
+    mostraSeletorDeObra('socio', 'inicio'), mostraSeletorDeObra('cliente', 'inicio'), mostraSeletorDeObra('socio', 'obras')],
+  [true, false, false, false, false, true, false])
 
 // Teto de cada perfil (a Equipe com todos os módulos marcados).
 const modulosDe = (perfil) => (perfil === 'auxiliar' ? LISTA_MODULOS : [])
@@ -52,7 +59,7 @@ conferir('perfil desconhecido não abre nada', podeAbrir('pendente', 'painel'), 
 // Arquiteta do projeto (30/11/2026): acompanha a obra sem ver dinheiro e sem editar nada.
 conferir('arquiteta não abre nenhuma tela com dinheiro', telasDe('arquiteta').filter((t) => TELAS_COM_DINHEIRO.includes(t)), [])
 conferir('arquiteta não abre tela só de sócio', telasDe('arquiteta').filter((t) => TELAS_SO_SOCIO.includes(t)), [])
-conferir('arquiteta vê cronograma, diário e fotos', ['cronograma', 'diario', 'fotos'].every((t) => podeAbrir('arquiteta', t)), true)
+conferir('arquiteta vê cronograma e diário (as fotos ficam no diário)', ['cronograma', 'diario'].every((t) => podeAbrir('arquiteta', t)), true)
 conferir('arquiteta abre o diário do dia', podeAbrir('arquiteta', 'diarioDia'), true)
 conferir('arquiteta NÃO edita serviço do cronograma', podeAbrir('arquiteta', 'editarServico'), false)
 conferir('arquiteta NÃO abre medição', podeAbrir('arquiteta', 'medicao'), false)
