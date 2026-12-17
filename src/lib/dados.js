@@ -14,6 +14,7 @@
 // RESPOSTA: sempre { data, erro } (erro em português). O Supabase devolve { data, error } e
 // não estoura exceção: todo resultado é conferido aqui.
 import { conferirCamposLogin, erroDePorta } from './acesso.js'
+import { conferirAditivo, proximoNumero } from './aditivos.js'
 import { loginParaEmail, soDigitos } from './cpf.js'
 import { problemaNasDatas, servicosDaCadeia } from './cronograma.js'
 import * as mockApi from './dadosMock.js'
@@ -1211,4 +1212,65 @@ export const buscarBaseReceber = escolher(mockApi.buscarBaseReceber, async () =>
     itens: itensComValor(s.data.filter((x) => x.obra_id === obra.id), v.data),
     medicoes: medicoes.filter((x) => x.obra_id === obra.id),
   })))
+})
+
+// ---------- Aditivos (16/12/2026) ----------
+// Sócio vê e mexe em tudo; o cliente recebe só os aprovados da obra dele (a regra do banco recorta).
+// Aprovar e desfazer a aprovação passam por funções do banco: o aditivo vira item do orçamento.
+const COLUNAS_ADITIVO = 'id, obra_id, numero, descricao, valor, data, situacao, observacao, aprovado_em, servico_id'
+const lerAditivo = (a) => ({ ...a, valor: Number(a.valor) })
+
+export const listarAditivos = escolher(mockApi.listarAditivos, async () => {
+  if (!obraAtual || !(ehSocio() || ehCliente())) return resposta([])
+  const { data, error } = await supabase.from('aditivos').select(COLUNAS_ADITIVO).eq('obra_id', obraAtual).order('numero')
+  return error ? falha(error) : resposta(data.map(lerAditivo))
+})
+
+export const listarAditivosDeTodas = escolher(mockApi.listarAditivosDeTodas, async () => {
+  if (!ehSocio()) return resposta([])
+  const { data, error } = await supabase.from('aditivos').select(COLUNAS_ADITIVO).order('numero')
+  return error ? falha(error) : resposta(data.map(lerAditivo))
+})
+
+export const salvarAditivo = escolher(mockApi.salvarAditivo, async (dados) => {
+  if (!ehSocio()) return recusa('Só sócio lança aditivo.')
+  if (!obraAtual) return recusa('Escolha uma obra.')
+  const r = conferirAditivo(dados)
+  if (!r.ok) return { data: null, erro: 'Confira os campos.', erros: r.erros }
+  const linha = { descricao: r.descricao, valor: r.valor, data: dados.data, observacao: String(dados.observacao ?? '').trim() || null }
+  if (dados.id) {
+    const { data, error } = await supabase.from('aditivos').update({ ...linha, updated_at: new Date().toISOString() })
+      .eq('id', dados.id).eq('obra_id', obraAtual).select(COLUNAS_ADITIVO)
+    if (error) return falha(error)
+    return data.length ? resposta(lerAditivo(data[0])) : recusa('Aditivo aprovado não muda. Volte para pendente antes de editar.')
+  }
+  const { data: existentes, error: e1 } = await supabase.from('aditivos').select('numero').eq('obra_id', obraAtual)
+  if (e1) return falha(e1)
+  const { data, error } = await supabase.from('aditivos')
+    .insert({ ...linha, obra_id: obraAtual, numero: proximoNumero(existentes), situacao: 'Pendente' }).select(COLUNAS_ADITIVO)
+  return error ? falha(error) : resposta(lerAditivo(data[0]))
+})
+
+// Pendente -> Aprovado (vira item), Aprovado -> Pendente (só sem medição), Pendente <-> Recusado.
+export const mudarSituacaoAditivo = escolher(mockApi.mudarSituacaoAditivo, async (aditivo, situacao) => {
+  if (!ehSocio()) return recusa('Só sócio muda aditivo.')
+  if (situacao === 'Aprovado') {
+    const { error } = await supabase.rpc('aprovar_aditivo', { p_aditivo: aditivo.id })
+    return error ? falha(error) : resposta({ id: aditivo.id })
+  }
+  if (aditivo.situacao === 'Aprovado') {
+    const { error } = await supabase.rpc('desfazer_aprovacao_aditivo', { p_aditivo: aditivo.id })
+    if (error) return falha(error)
+    if (situacao === 'Pendente') return resposta({ id: aditivo.id })
+  }
+  const { error } = await supabase.from('aditivos').update({ situacao, updated_at: new Date().toISOString() }).eq('id', aditivo.id)
+  return error ? falha(error) : resposta({ id: aditivo.id })
+})
+
+export const excluirAditivo = escolher(mockApi.excluirAditivo, async (aditivo) => {
+  if (!ehSocio()) return recusa('Só sócio apaga aditivo.')
+  if (aditivo.situacao === 'Aprovado') return recusa('Aditivo aprovado não pode ser apagado. Volte para pendente antes.')
+  const { data, error } = await supabase.from('aditivos').delete().eq('id', aditivo.id).select('id')
+  if (error) return falha(error)
+  return data.length ? resposta({ id: aditivo.id }) : recusa('Não foi possível apagar este aditivo.')
 })

@@ -1579,3 +1579,29 @@ button.item:hover, .dash-obra:hover { transform: none; box-shadow: 0 4px 16px rg
 .obra-card .tag { background: rgba(255, 255, 255, .92); }
 .ficha-capa { background: #EEEEEB; color: #B5B5B0; }
 @media (min-width: 1300px) { .obras-grade { grid-template-columns: repeat(3, 1fr); } }
+
+/* Obras com contrato, aditivos e avanço (16/12/2026) */
+.obras-secao { padding: 0 16px; }
+.obra-card-valor { display: grid; gap: 2px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--borda-cartao); }
+.obra-card-valor b { font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+.obra-card-avanco { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; margin-top: 8px; }
+.obra-card-avanco b { font-size: 14px; font-weight: 600; }
+.aditivos-resumo { display: grid; grid-template-columns: 1fr; gap: 10px; margin: 12px 0 6px; }
+.aditivos-resumo > div { display: grid; gap: 2px; padding: 12px 14px; border-radius: 12px; background: var(--paper); }
+.aditivos-resumo b { font-size: 18px; font-weight: 600; }
+.aditivos-resumo .destaque { background: var(--ink); color: var(--white); }
+.aditivos-resumo .destaque .label { color: rgba(255, 255, 255, .62); }
+.aditivos-lista { list-style: none; margin: 10px 0 0; padding: 0; }
+.aditivos-lista li { padding: 12px 0; border-top: 1px solid var(--borda-cartao); }
+.aditivo-linha { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.aditivo-linha > span:first-child { display: grid; gap: 3px; min-width: 0; }
+.aditivo-linha b { font-weight: 600; }
+.aditivo-valor { display: grid; justify-items: end; gap: 6px; flex: none; }
+.aditivo-form { display: grid; grid-template-columns: 1fr; gap: 12px; margin: 12px 0; padding: 14px; border: 1px solid var(--borda-cartao); border-radius: 12px; }
+.aditivo-form-acoes { display: flex; justify-content: flex-end; gap: 8px; }
+@media (min-width: 700px) {
+  .aditivos-resumo { grid-template-columns: repeat(3, 1fr); }
+  .aditivo-form { grid-template-columns: 1fr 1fr; }
+  .aditivo-form .full { grid-column: 1 / -1; }
+}
+@media (min-width: 900px) { .obras-secao { padding: 0 32px; } }

@@ -263,5 +263,19 @@
     "proposta_id",
     "item_id",
     "valor_unitario"
+  ],
+  "aditivos": [
+    "id",
+    "obra_id",
+    "numero",
+    "descricao",
+    "valor",
+    "data",
+    "situacao",
+    "observacao",
+    "aprovado_em",
+    "servico_id",
+    "created_at",
+    "updated_at"
   ]
 }

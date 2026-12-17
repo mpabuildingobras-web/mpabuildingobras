@@ -7,6 +7,7 @@
 // PERFIL: o recorte por perfil imita o que a RLS vai fazer no banco (auxiliar não recebe
 // valor nenhum; cliente só recebe o aprovado e nunca custo).
 import { conferirLogin } from './acesso.js'
+import { conferirAditivo, proximoNumero } from './aditivos.js'
 import { conferirCotacao, conferirFornecedor, conferirItens } from './compras.js'
 import { emailDoCpf } from './cpf.js'
 import { problemaNasDatas, servicosDaCadeia } from './cronograma.js'
@@ -793,4 +794,59 @@ export function salvarUsuario({ obras = [], ...dados }) {
   }
   if (u.role !== 'socio') obras.forEach((obra_id) => mock.membros.push({ obra_id, usuario_id: u.id, papel: u.role }))
   return resposta(semSenha(u))
+}
+
+// ---------- Aditivos (16/12/2026): como no banco, aprovado vira item do orçamento ----------
+export function listarAditivos() {
+  if (!obraAtual || !(ehSocio() || ehCliente())) return resposta([])
+  return resposta(daObra(mock.aditivos).filter((a) => ehSocio() || a.situacao === 'Aprovado').sort((a, b) => a.numero - b.numero))
+}
+export function listarAditivosDeTodas() {
+  return resposta(ehSocio() ? [...mock.aditivos] : [])
+}
+export function salvarAditivo(dados) {
+  if (!ehSocio()) return recusa('Só sócio lança aditivo.')
+  const r = conferirAditivo(dados)
+  if (!r.ok) return Promise.resolve({ data: null, erro: 'Confira os campos.', erros: r.erros })
+  const linha = { descricao: r.descricao, valor: r.valor, data: dados.data, observacao: String(dados.observacao ?? '').trim() || null }
+  if (dados.id) {
+    const a = mock.aditivos.find((x) => x.id === dados.id)
+    if (!a || a.situacao === 'Aprovado') return recusa('Aditivo aprovado não muda. Volte para pendente antes de editar.')
+    Object.assign(a, linha)
+    return resposta({ ...a })
+  }
+  const novo = { id: novoId('ad'), obra_id: obraAtual, numero: proximoNumero(daObra(mock.aditivos)), situacao: 'Pendente', aprovado_em: null, servico_id: null, ...linha }
+  mock.aditivos.push(novo)
+  return resposta({ ...novo })
+}
+export function mudarSituacaoAditivo(aditivo, situacao) {
+  if (!ehSocio()) return recusa('Só sócio muda aditivo.')
+  const a = mock.aditivos.find((x) => x.id === aditivo.id)
+  if (!a) return recusa('Aditivo não encontrado.')
+  if (situacao === 'Aprovado') {
+    if (a.situacao === 'Aprovado') return recusa('Este aditivo já está aprovado.')
+    const id = novoId('s')
+    mock.servicos.push({ id, obra_id: a.obra_id, numero_item: `AD-${a.numero}`, frente: 'Aditivos', nome: `Aditivo ${a.numero}: ${a.descricao}`,
+      unidade: 'vb', prevista: 100, duracao: 1, deps: [], responsavel_id: null, tipo: 'Normal', forma: 'Percentual', aditivo: true })
+    mock.servicosValores.push({ obra_id: a.obra_id, servico_id: id, valor_cliente: a.valor })
+    Object.assign(a, { situacao: 'Aprovado', aprovado_em: mock.HOJE, servico_id: id })
+    return resposta({ id: a.id })
+  }
+  if (a.situacao === 'Aprovado') {
+    if (mock.medicoes.some((m) => m.itens.some((i) => i.servico_id === a.servico_id))) {
+      return recusa('Este aditivo já entrou numa medição e não pode voltar para pendente.')
+    }
+    mock.servicos.splice(mock.servicos.findIndex((s) => s.id === a.servico_id), 1)
+    mock.servicosValores.splice(mock.servicosValores.findIndex((v) => v.servico_id === a.servico_id), 1)
+    Object.assign(a, { aprovado_em: null, servico_id: null })
+  }
+  a.situacao = situacao
+  return resposta({ id: a.id })
+}
+export function excluirAditivo(aditivo) {
+  if (!ehSocio()) return recusa('Só sócio apaga aditivo.')
+  const i = mock.aditivos.findIndex((x) => x.id === aditivo.id)
+  if (i < 0 || mock.aditivos[i].situacao === 'Aprovado') return recusa('Aditivo aprovado não pode ser apagado. Volte para pendente antes.')
+  mock.aditivos.splice(i, 1)
+  return resposta({ id: aditivo.id })
 }

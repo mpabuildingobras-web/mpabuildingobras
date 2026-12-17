@@ -1,6 +1,10 @@
 import { useRef, useState } from 'react'
 import { Carregando, Icon, Titulo, useAviso, useCarregar, useOcupado } from '../components'
-import { HOJE, abrirDocumento, buscarOrcamento, buscarBaseGestao, enviarDocumento, excluirDocumento, excluirObra, listarContratados, salvarObra } from '../lib/dados'
+import { AditivosDaObra } from './aditivos'
+import { HOJE, abrirDocumento, buscarOrcamento, buscarBaseGestao, buscarBaseReceber, enviarDocumento, excluirDocumento, excluirObra, listarAditivosDeTodas, listarContratados, salvarObra } from '../lib/dados'
+import { painelDeObras } from '../lib/aditivos'
+import { resumirObra } from '../lib/dashboard'
+import { porcento } from '../lib/orcamento'
 import { diasUteisEntre } from '../lib/cronograma'
 import { corDaSituacao, dataBR } from '../lib/formato'
 import { montarAlocacoes } from '../lib/gestao'
@@ -27,34 +31,107 @@ function comprimirFoto(arquivo) {
   })
 }
 
-// Lista de obras: abrir obra é tela, não SQL (quem abre a próxima é a sócia, sem programador).
+// Tela Obras (só sócios, 16/12/2026): quantas estão ativas, o valor em contrato (com os aditivos
+// aprovados), os aditivos e o avanço físico de cada uma, em quadros com a foto de capa.
+async function carregarObras() {
+  const [r, g, a] = await Promise.all([buscarBaseReceber(), buscarBaseGestao(), listarAditivosDeTodas()])
+  const erro = r.erro ?? g.erro ?? a.erro
+  if (erro) return { data: null, erro }
+  const avanco = new Map(g.data
+    .filter((b) => b.servicos.length > 0)
+    .map((b) => [b.obra.id, resumirObra(b, HOJE, 'socio').realizado]))
+  return { data: painelDeObras(r.data, a.data, avanco), erro: null }
+}
+
 export function Obras({ usuario, goto }) {
   const { obras, obraId, trocarObra } = useObra()
+  const estado = useCarregar(carregarObras)
+  const [filtro, setFiltro] = useState('ativas')
   const abrir = (id) => { trocarObra(id); goto('fichaObra', {}, id) }
+  const d = estado.data
+  const t = d?.totais
+  const porId = new Map((d?.linhas ?? []).map((l) => [l.obra.id, l]))
+  const lista = filtro === 'ativas' ? obras.filter((o) => o.situacao === 'Em andamento') : obras
   return (
     <>
-      <Titulo rotulo="Obras" titulo="Todas as obras">
-        {pode('obra.criar', usuario) && <button className="btn btn-primary" style={{ marginTop: 12 }} onClick={() => goto('fichaObra', { nova: true })}>+ Nova obra</button>}
-      </Titulo>
-      <div className="section">
+      <div className="dash">
+        <div className="dash-cab">
+          <div>
+            <h1>Obras</h1>
+            <p>Contratos, aditivos e o avanço de cada obra. A obra de demonstração não entra nas somas.</p>
+          </div>
+          {pode('obra.criar', usuario) && <button className="btn btn-primary" onClick={() => goto('fichaObra', { nova: true })}>+ Nova obra</button>}
+        </div>
+        <Carregando estado={estado}>
+          {t && (
+            <section className="dash-numeros">
+              <div className="dash-numero escuro">
+                <span>Valor em contrato</span>
+                <b className="num">{reais(t.valorAtivas)}</b>
+                <small>em andamento · todas: {reais(t.valorTodas)}</small>
+              </div>
+              <div className="dash-numero">
+                <span>Obras ativas</span>
+                <b className="num">{t.ativas}</b>
+                <small>de {t.obras} cadastrada{t.obras === 1 ? '' : 's'}</small>
+              </div>
+              <div className="dash-numero">
+                <span>Aditivos aprovados</span>
+                <b className="num">{reais(t.aditivosAprovados)}</b>
+                <small>{t.qtdAditivosPendentes ? `${t.qtdAditivosPendentes} pendente${t.qtdAditivosPendentes === 1 ? '' : 's'} · ${reais(t.aditivosPendentes)}` : `${t.qtdAditivosAprovados} aditivo${t.qtdAditivosAprovados === 1 ? '' : 's'}`}</small>
+              </div>
+              <div className="dash-numero">
+                <span>Avanço médio</span>
+                <b className="num">{porcento(t.avancoMedio)}</b>
+                <span className="bar"><i style={{ width: `${Math.min(t.avancoMedio, 1) * 100}%` }}></i></span>
+              </div>
+            </section>
+          )}
+        </Carregando>
+        <div className="dash-secao">
+          <div className="seg" role="group" aria-label="Quais obras">
+            <button aria-pressed={filtro === 'ativas'} onClick={() => setFiltro('ativas')}>Ativas</button>
+            <button aria-pressed={filtro === 'todas'} onClick={() => setFiltro('todas')}>Todas</button>
+          </div>
+        </div>
+      </div>
+      <div className="section obras-secao">
+        {lista.length === 0 && <p className="label">Nenhuma obra em andamento. Veja em "Todas".</p>}
         <div className="obras-grade">
-          {obras.map((o) => (
-            <button key={o.id} className="panel obra-card" onClick={() => abrir(o.id)}>
-              <span className="obra-card-foto">
-                {o.foto ? <img src={o.foto} alt="" /> : <Icon nome="obra" tamanho={44} />}
-                <span className="obra-card-tags">
-                  <span className={`tag ${corDaSituacao(o.situacao)}`}>{o.situacao}</span>
-                  {o.demonstracao && <span className="tag amber">Demonstração</span>}
-                  {o.id === obraId && <span className="tag slate">Aberta agora</span>}
+          {lista.map((o) => {
+            const l = porId.get(o.id)
+            return (
+              <button key={o.id} className="panel obra-card" onClick={() => abrir(o.id)}>
+                <span className="obra-card-foto">
+                  {o.foto ? <img src={o.foto} alt="" /> : <Icon nome="obra" tamanho={44} />}
+                  <span className="obra-card-tags">
+                    <span className={`tag ${corDaSituacao(o.situacao)}`}>{o.situacao}</span>
+                    {o.demonstracao && <span className="tag amber">Demonstração</span>}
+                    {o.id === obraId && <span className="tag slate">Aberta agora</span>}
+                  </span>
                 </span>
-              </span>
-              <span className="obra-card-texto">
-                <span className="item-title">{o.nome}</span>
-                <span className="label">{o.codigo}, {o.cliente_nome}</span>
-                <span className="label">{dataBR(o.data_inicio)} a {dataBR(o.data_entrega)}</span>
-              </span>
-            </button>
-          ))}
+                <span className="obra-card-texto">
+                  <span className="item-title">{o.nome}</span>
+                  <span className="label">{o.codigo} · {o.cliente_nome} · entrega {dataBR(o.data_entrega)}</span>
+                  {l && (
+                    <>
+                      <span className="obra-card-valor">
+                        <b className="num">{l.contratoAtual ? reais(l.contratoAtual) : 'Sem orçamento'}</b>
+                        <span className="label">
+                          {l.aditivos.aprovados ? `inclui ${reais(l.aditivos.valorAprovado)} em aditivos` : l.contratoAtual ? 'contrato' : 'importe o estudo de viabilidade'}
+                          {l.aditivos.pendentes ? ` · ${l.aditivos.pendentes} aditivo${l.aditivos.pendentes === 1 ? '' : 's'} pendente${l.aditivos.pendentes === 1 ? '' : 's'}` : ''}
+                        </span>
+                      </span>
+                      <span className="obra-card-avanco">
+                        <span className="bar"><i style={{ width: `${Math.min(l.avanco, 1) * 100}%` }}></i></span>
+                        <b className="num">{l.temCronograma ? porcento(l.avanco) : '—'}</b>
+                      </span>
+                    </>
+                  )}
+                </span>
+              </button>
+            )
+          })}
         </div>
       </div>
     </>
@@ -73,7 +150,7 @@ const OBRA_VAZIA = {
 }
 
 // Ficha da obra: foto, dados do contrato e do cliente, descrição, equipe e documentos. Só sócios.
-export function FichaObra({ params, goto }) {
+export function FichaObra({ params, goto, usuario }) {
   const { obra, obraId, trocarObra, recarregarObras } = useObra()
   const nova = !!params.nova
   const estado = useCarregar(carregarFicha)
@@ -250,11 +327,14 @@ export function FichaObra({ params, goto }) {
               <Dado rotulo="CPF ou CNPJ" valor={obra.cliente_documento} />
               <Dado rotulo="Telefone" valor={obra.cliente_telefone} />
               <Dado rotulo="E-mail" valor={obra.cliente_email} />
-              <Dado rotulo="Contrato" valor={contrato ? reais(contrato) : 'Sem orçamento'} />
+              <Dado rotulo="Contrato atual" valor={contrato ? reais(contrato) : 'Sem orçamento'} />
               <Dado rotulo="Prazo" valor={prazo} />
               <Dado rotulo="Início" valor={dataBR(obra.data_inicio)} />
               <Dado rotulo="Término" valor={dataBR(obra.data_entrega)} />
             </div>
+          </div>
+          <div className="section">
+            <AditivosDaObra usuario={usuario} contratoAtual={contrato ?? 0} aoMudar={estado.recarregar} />
           </div>
           <div className="section ficha-textos">
             <div className="panel ficha-bloco"><h2>Descrição da obra</h2><p>{obra.descricao || 'Nenhuma descrição ainda.'}</p></div>

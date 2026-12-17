@@ -3,7 +3,7 @@ import { pode } from '../lib/permissoes'
 import { Carregando, Icon, Titulo, Vazio, useAviso, useCarregar, useOcupado } from '../components'
 import {
   HOJE, buscarBaseReceber, buscarObraAtual, buscarOrcamento, desfazerPagamento, excluirMedicao, fecharMedicao,
-  listarMedicoes, marcarMedicaoPaga, mudarVencimento, salvarMedicao,
+  listarAditivos, listarMedicoes, marcarMedicaoPaga, mudarVencimento, salvarMedicao,
 } from '../lib/dados'
 import { dataBR, ddmm } from '../lib/formato'
 import { STATUS_MEDICAO, conferirLancamentos, contasAReceber, montarPlanilha, resumoDaObra, valorDoPercentual } from '../lib/medicoes'
@@ -296,8 +296,8 @@ function VerMedicao({ orcamento, medicoes, m, socio, podeExcluir, recarregar, go
 
 // ---------- Cliente: contas a pagar ----------
 async function carregarPagamentos() {
-  const [m, o, orc] = await Promise.all([listarMedicoes(), buscarObraAtual(), buscarOrcamento()])
-  return { data: { medicoes: m.data ?? [], obra: o.data, orcamento: orc.data }, erro: m.erro ?? o.erro ?? orc.erro }
+  const [m, o, orc, ad] = await Promise.all([listarMedicoes(), buscarObraAtual(), buscarOrcamento(), listarAditivos()])
+  return { data: { medicoes: m.data ?? [], obra: o.data, orcamento: orc.data, aditivos: ad.data ?? [] }, erro: m.erro ?? o.erro ?? orc.erro ?? ad.erro }
 }
 
 export function Pagamentos({ goto }) {
@@ -338,6 +338,21 @@ export function Pagamentos({ goto }) {
               )}
             </div>
             {resumo && <div className="section"><CartoesResumo r={resumo} cliente /></div>}
+            {estado.data.aditivos.length > 0 && (
+              <div className="section">
+                <div className="section-head"><span className="label">Aditivos aprovados (já somados no contrato)</span></div>
+                {estado.data.aditivos.map((a) => (
+                  <div key={a.id} className="item">
+                    <span className="sq green"></span>
+                    <span>
+                      <span className="item-title">Aditivo {a.numero}: {a.descricao}</span>
+                      <span className="label item-meta" style={{ display: 'block' }}>Aprovado em {dataBR(a.aprovado_em ?? a.data)}</span>
+                    </span>
+                    <span className="folga"><span className="n num" style={{ fontSize: 22 }}>{reais(a.valor)}</span></span>
+                  </div>
+                ))}
+              </div>
+            )}
             {abertas.length > 0 && <div className="section"><div className="section-head"><span className="label">A pagar</span></div>{abertas.map(linha)}</div>}
             {pagas.length > 0 && <div className="section"><div className="section-head"><span className="label">Pagos</span></div>{pagas.map(linha)}</div>}
           </>

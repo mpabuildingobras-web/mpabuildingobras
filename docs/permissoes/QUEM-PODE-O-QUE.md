@@ -2,6 +2,8 @@
 
 Última atualização: 16/12/2026 · Decidido por: Manuela
 
+**16/12/2026 · Aditivos:** só o sócio lança, aprova, recusa e apaga aditivo. Aprovado vira item cobrável do orçamento (etapa "Aditivos"), aparece na medição e no cronograma; o cliente vê só os aprovados da obra dele. Equipe e arquiteta não veem. Decidido pela Manuela.
+
 **16/12/2026 · Equipe por módulo:** o perfil `auxiliar` aparece como "Equipe". O sócio marca, para cada pessoa, os módulos que ela usa (Diário, Cronograma, Medições, Custos da obra, Compras); nas células "com o módulo" só quem tem aquele módulo pode. Excluir medição continua só sócio. Pedido da Manuela ao juntar o Gestão MPA neste app (o "Auxiliar nunca vê valor" passa a valer só para quem não tem módulo de dinheiro).
 
 Conferido linha por linha na página `docs/permissoes/quem-pode-o-que.html`. A cópia que o código lê é `docs/permissoes/quadro.json`. **Em permissões, este arquivo manda sobre o PLANO e os PRDs.**
@@ -57,6 +59,9 @@ Regras que valem para todo o app:
 | Dados do contratante | Apagar | pode | · | · |
 | Documentos da obra | Ver | pode | · | · |
 | Documentos da obra | Criar, editar e apagar | pode | · | · |
+| Aditivos da obra | Ver · Cliente vê só os aprovados da obra dele | pode | · | só ver |
+| Aditivos da obra | Lançar, editar, aprovar e recusar · Aprovado vira item do orçamento (medição e cronograma); volta para pendente só sem medição | pode | · | · |
+| Aditivos da obra | Apagar · Só pendente ou recusado | pode | · | · |
 | Usuários | Ver a lista | pode | · | · |
 | Usuários | Criar login (CPF e senha provisória), liberar, mudar perfil, obras e telas, bloquear, trocar a senha · Ninguém mexe em si mesmo | pode | · | · |
 | Usuários | Apagar · Só quem nunca lançou nada; quem já lançou, bloqueia. Ninguém apaga a si mesmo | pode | · | · |

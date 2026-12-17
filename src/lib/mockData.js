@@ -238,6 +238,11 @@ export const medicoes = [
     itens: [MI('s3', 10, 950), MI('s9', 27.6923, 990), MI('s11', 4.9276, 194)] },
 ].map((m) => ({ ...m, valor_total: Math.round(m.itens.reduce((s, i) => s + i.valor, 0) * 100) / 100 }))
 
+// Aditivos de exemplo: um pendente na obra AP302 (o aprovado nasce pela tela).
+export const aditivos = [
+  { id: 'ad1', obra_id: OBRA_AP302, numero: 1, descricao: 'Troca do piso da varanda', valor: 3800, data: '2026-10-28', situacao: 'Pendente', observacao: null, aprovado_em: null, servico_id: null },
+]
+
 export const cotacoes = [
   { id: 'q1', obra_id: OBRA_AP302, titulo: 'Porcelanato piso — 70 m²', status: 'Aguardando cliente',
     propostas: [['Fornecedor A', 6300, '15 dias', '30/60 dias'], ['Fornecedor B', 5880, '20 dias', 'À vista'], ['Fornecedor C', 6950, '7 dias', '3x sem juros']], comentarios: [] },

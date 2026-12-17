@@ -121,6 +121,33 @@
       "cliente": "·",
       "sensivel": false
     },
+    "aditivos.ver": {
+      "assunto": "Aditivos da obra",
+      "acao": "Ver",
+      "condicao": "Cliente vê só os aprovados da obra dele",
+      "socio": "pode",
+      "auxiliar": "·",
+      "cliente": "só ver",
+      "sensivel": false
+    },
+    "aditivos.editar": {
+      "assunto": "Aditivos da obra",
+      "acao": "Lançar, editar, aprovar e recusar",
+      "condicao": "Aprovado vira item do orçamento (medição e cronograma); volta para pendente só sem medição",
+      "socio": "pode",
+      "auxiliar": "·",
+      "cliente": "·",
+      "sensivel": false
+    },
+    "aditivos.apagar": {
+      "assunto": "Aditivos da obra",
+      "acao": "Apagar",
+      "condicao": "Só pendente ou recusado",
+      "socio": "pode",
+      "auxiliar": "·",
+      "cliente": "·",
+      "sensivel": false
+    },
     "usuarios.ver": {
       "assunto": "Usuários",
       "acao": "Ver a lista",
