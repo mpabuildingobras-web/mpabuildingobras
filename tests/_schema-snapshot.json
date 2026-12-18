@@ -224,7 +224,9 @@
     "created_at",
     "frete",
     "observacao",
-    "arquivo"
+    "arquivo",
+    "desconto",
+    "desconto_tipo"
   ],
   "cotacoes_comentarios": [
     "id",

@@ -614,7 +614,7 @@ export function salvarFornecedor(cotacao, dados, arquivo = null) {
   if (arquivo) { const problema = problemaDoPdf(arquivo); if (problema) return recusa(problema) }
   const existente = q.propostas.find((p) => p.id === dados.id)
   const campos = {
-    fornecedor: r.fornecedor, valor: r.valor, prazo: r.prazo, condicoes: r.condicoes, frete: r.frete, observacao: r.observacao,
+    fornecedor: r.fornecedor, valor: r.valor, prazo: r.prazo, condicoes: r.condicoes, frete: r.frete, desconto: r.desconto, desconto_tipo: r.desconto_tipo, observacao: r.observacao,
     precos: Object.fromEntries(r.precos.map((p) => [p.item_id, p.valor_unitario])),
     arquivo: arquivo ? URL.createObjectURL(arquivo) : existente?.arquivo ?? null,
   }

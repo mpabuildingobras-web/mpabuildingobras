@@ -1629,3 +1629,12 @@ button.item:hover, .dash-obra:hover { transform: none; box-shadow: 0 4px 16px rg
 .pix-link { background: none; border: 0; padding: 0 0 0 8px; color: var(--marca-ink); text-decoration: underline; font: inherit; cursor: pointer; }
 @media (max-width: 600px) { .pix-corpo { justify-content: center; } .pix-passos { align-items: stretch; } }
 .pag-proximo .pag-pix { margin-top: 14px; align-self: flex-start; background: #fff; color: #111; border-color: #fff; }
+
+/* Compras: desconto em R$ ou % e condições de pagamento em várias linhas (18/12/2026) */
+.cot-campos.cot-campos-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cot-desconto { display: flex; gap: 8px; align-items: stretch; }
+.cot-desconto input { flex: 1; min-width: 0; }
+.cot-desc-tipo { flex: none; grid-template-columns: repeat(2, 44px); margin-top: 0; }
+.cot-desc-tipo button { min-width: 44px; }
+.cot-pag { white-space: pre-line; }
+@media (max-width: 600px) { .cot-campos.cot-campos-2 { grid-template-columns: 1fr; } }

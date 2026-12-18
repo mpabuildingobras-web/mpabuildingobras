@@ -27,8 +27,8 @@ export function htmlDoQuadro({ cotacao, obra, hoje, logo, imprimir = false }) {
     ? `<table><thead><tr><th>Fornecedor</th><th>Total</th><th>Entrega</th><th>Pagamento</th></tr></thead><tbody>${
       f.map((p) => `<tr><td>${esc(p.fornecedor)}${escolhido(p) ? ' <b>(escolhido)</b>' : ''}</td><td class="r ${p.menor ? 'menor' : ''}">${reais(p.total)}</td><td>${esc(p.prazo ?? '—')}</td><td>${esc(p.condicoes ?? '—')}</td></tr>`).join('')}</tbody></table>`
     : `<table><thead><tr><th rowspan="2">#</th><th rowspan="2">Item</th><th rowspan="2">Un.</th><th rowspan="2">Qtd.</th>${cabecalho}</tr><tr>${sub}</tr></thead><tbody>${linhas}</tbody><tfoot>
-      ${rodape('Subtotal', 'subtotal', reais)}${rodape('Frete', 'frete', reais)}${rodape('Total', 'total', reais)}
-      ${rodape('Prazo de entrega', 'prazo')}${rodape('Pagamento', 'condicoes')}${rodape('Itens sem preço', 'faltam', (x) => (x ? `${x}` : '—'))}</tfoot></table>`
+      ${rodape('Subtotal', 'subtotal', reais)}${rodape('Frete', 'frete', reais)}${f.some((p) => p.descontoValor > 0) ? rodape('Desconto', 'descontoValor', (x) => (x > 0 ? `− ${reais(x)}` : '—')) : ''}${rodape('Total', 'total', reais)}
+      ${f.some((p) => p.prazo) ? rodape('Prazo de entrega', 'prazo') : ''}${rodape('Pagamento', 'condicoes', (x) => (x ? esc(x).replace(/\n/g, '<br>') : '—'))}${rodape('Itens sem preço', 'faltam', (x) => (x ? `${x}` : '—'))}</tfoot></table>`
   const obs = f.filter((p) => p.observacao).map((p) => `<li><b>${esc(p.fornecedor)}:</b> ${esc(p.observacao)}</li>`).join('')
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Quadro de concorrência - ${esc(cotacao.titulo)}</title>
 <style>

@@ -837,14 +837,14 @@ export const excluirTarefa = escolher(mockApi.excluirTarefa, async (id) => {
 // na RLS) e escolhe UMA loja pela função escolher_fornecedor. Regras do quadro: lib/compras.js.
 const COLUNAS_COTACAO = 'id, obra_id, titulo, status, escolhida, escolhida_em, created_at, '
   + 'cotacoes_itens(id, descricao, unidade, quantidade, ordem), '
-  + 'cotacoes_propostas(id, fornecedor, valor, prazo, condicoes, frete, observacao, arquivo, ordem, cotacoes_precos(item_id, valor_unitario)), '
+  + 'cotacoes_propostas(id, fornecedor, valor, prazo, condicoes, frete, desconto, desconto_tipo, observacao, arquivo, ordem, cotacoes_precos(item_id, valor_unitario)), '
   + 'cotacoes_comentarios(id, autor, texto, created_at)'
 const ddmmDe = (quando) => new Date(quando).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' })
 const lerCotacao = ({ cotacoes_itens: it = [], cotacoes_propostas: p = [], cotacoes_comentarios: c = [], ...q }) => ({
   ...q,
   itens: [...it].sort((a, b) => a.ordem - b.ordem).map((i) => ({ ...i, quantidade: Number(i.quantidade) })),
   propostas: [...p].sort((a, b) => a.ordem - b.ordem).map(({ cotacoes_precos: pr = [], ...x }) => ({
-    ...x, valor: Number(x.valor), frete: Number(x.frete ?? 0),
+    ...x, valor: Number(x.valor), frete: Number(x.frete ?? 0), desconto: Number(x.desconto ?? 0),
     precos: Object.fromEntries(pr.map((y) => [y.item_id, Number(y.valor_unitario)])),
   })),
   comentarios: [...c].sort((a, b) => a.created_at.localeCompare(b.created_at)).map((x) => [x.autor, ddmmDe(x.created_at), x.texto]),
@@ -914,7 +914,7 @@ export const salvarFornecedor = escolher(mockApi.salvarFornecedor, async (cotaca
     const { error: erroArq } = await supabase.storage.from('propostas').upload(caminho, arquivo, { contentType: arquivo.type || 'application/pdf', upsert: false })
     if (erroArq) return recusa(`O PDF não subiu: ${erroArq.message}. Nada foi salvo.`)
   }
-  const linha = { fornecedor: r.fornecedor, valor: r.valor, prazo: r.prazo, condicoes: r.condicoes, frete: r.frete, observacao: r.observacao, arquivo: caminho }
+  const linha = { fornecedor: r.fornecedor, valor: r.valor, prazo: r.prazo, condicoes: r.condicoes, frete: r.frete, desconto: r.desconto, desconto_tipo: r.desconto_tipo, observacao: r.observacao, arquivo: caminho }
   const { error } = anterior
     ? await supabase.from('cotacoes_propostas').update(linha).eq('id', id).eq('cotacao_id', cotacao.id)
     : await supabase.from('cotacoes_propostas').insert({ ...linha, id, cotacao_id: cotacao.id, obra_id: obraAtual, ordem: cotacao.propostas.length })

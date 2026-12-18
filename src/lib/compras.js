@@ -38,11 +38,16 @@ export function conferirCotacao({ titulo, itens = [] }) {
 }
 
 // Um fornecedor. precos = { item_id: valor unitário digitado } (vazio = a loja não cotou o item).
-// Devolve { erro } ou { fornecedor, prazo, condicoes, frete, observacao, precos: [{ item_id, valor_unitario }], valor }.
+// Devolve { erro } ou { fornecedor, prazo, condicoes, frete, desconto, desconto_tipo, observacao, precos: [{ item_id, valor_unitario }], valor }.
+// Desconto (18/12/2026): em reais ou em % (sobre os itens, não sobre o frete). valor = itens + frete - desconto.
 export function conferirFornecedor(dados, itens = []) {
   if (vazio(dados.fornecedor)) return { erro: 'Digite o nome da loja.' }
   const frete = vazio(dados.frete) ? 0 : lerNumero(dados.frete)
   if (frete === null || Number.isNaN(frete) || frete < 0) return { erro: 'Frete inválido. Deixe vazio se não tiver.' }
+  const tipo = dados.desconto_tipo === 'pct' ? 'pct' : 'reais'
+  const desconto = vazio(dados.desconto) ? 0 : lerNumero(dados.desconto)
+  if (desconto === null || Number.isNaN(desconto) || desconto < 0) return { erro: 'Desconto inválido. Deixe vazio se não tiver.' }
+  if (tipo === 'pct' && desconto > 100) return { erro: 'O desconto em porcentagem vai até 100%.' }
   const precos = []
   for (const i of itens) {
     const texto = dados.precos?.[i.id]
@@ -53,11 +58,20 @@ export function conferirFornecedor(dados, itens = []) {
   }
   if (itens.length > 0 && precos.length === 0) return { erro: 'Coloque o valor unitário de pelo menos um item.' }
   const subtotal = arred(precos.reduce((s, p) => s + p.valor_unitario * Number(itens.find((i) => i.id === p.item_id).quantidade), 0))
+  const abate = valorDoDesconto(subtotal, desconto, tipo)
+  if (abate > subtotal + frete) return { erro: 'O desconto ficou maior que o total da loja. Confira.' }
   return {
     fornecedor: dados.fornecedor.trim(), prazo: vazio(dados.prazo) ? null : dados.prazo.trim(),
     condicoes: vazio(dados.condicoes) ? null : dados.condicoes.trim(), observacao: vazio(dados.observacao) ? null : dados.observacao.trim(),
-    frete: arred(frete), precos, valor: arred(subtotal + frete),
+    frete: arred(frete), desconto: arred(desconto), desconto_tipo: tipo, precos, valor: arred(subtotal + frete - abate),
   }
+}
+
+// Quanto o desconto tira, em reais. Porcentagem vale sobre os itens (subtotal).
+export function valorDoDesconto(subtotal, desconto, tipo) {
+  const d = Number(desconto ?? 0)
+  if (!(d > 0)) return 0
+  return arred(tipo === 'pct' ? (Number(subtotal) * d) / 100 : d)
 }
 
 // O quadro: uma linha por item, uma coluna por fornecedor, e o rodapé com subtotal, frete e total.
@@ -76,8 +90,17 @@ export function montarQuadro(cotacao) {
   })
   const fornecedores = propostas.map((p, k) => {
     const faltam = itens.length ? linhas.filter((l) => l.celulas[k].total === null).length : 0
-    const subtotal = itens.length ? arred(linhas.reduce((s, l) => s + (l.celulas[k].total ?? 0), 0)) : arred(Number(p.valor) - Number(p.frete ?? 0))
-    return { ...p, subtotal, frete: arred(p.frete ?? 0), total: arred(subtotal + Number(p.frete ?? 0)), faltam }
+    const frete = arred(p.frete ?? 0)
+    if (!itens.length) {
+      // Cotação antiga sem itens: o total é o que foi gravado; o subtotal sai dele.
+      const total = arred(p.valor)
+      const d = Number(p.desconto ?? 0)
+      const subtotal = p.desconto_tipo === 'pct' && d > 0 && d < 100 ? arred((total - frete) / (1 - d / 100)) : arred(total - frete + (p.desconto_tipo === 'pct' ? 0 : d))
+      return { ...p, subtotal, frete, descontoValor: arred(subtotal + frete - total), total, faltam }
+    }
+    const subtotal = arred(linhas.reduce((s, l) => s + (l.celulas[k].total ?? 0), 0))
+    const descontoValor = valorDoDesconto(subtotal, p.desconto, p.desconto_tipo)
+    return { ...p, subtotal, frete, descontoValor, total: arred(subtotal + frete - descontoValor), faltam }
   })
   const completos = fornecedores.filter((f) => f.faltam === 0)
   const menorTotal = completos.length > 1 ? Math.min(...completos.map((f) => f.total)) : null

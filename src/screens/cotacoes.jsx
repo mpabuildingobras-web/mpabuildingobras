@@ -4,7 +4,7 @@ import {
   HOJE, abrirPropostaPdf, comentarCotacao, criarCotacao, escolherFornecedor, excluirCotacao, excluirFornecedor,
   listarCotacoes, mudarStatusCotacao, salvarFornecedor, salvarItensCotacao,
 } from '../lib/dados'
-import { PROXIMO_PASSO, arred, montarQuadro } from '../lib/compras'
+import { PROXIMO_PASSO, arred, montarQuadro, valorDoDesconto } from '../lib/compras'
 import { lerNumero } from '../lib/lancamentos'
 import { useObra } from '../lib/ObraContext'
 import { reais } from '../lib/orcamento'
@@ -262,9 +262,10 @@ function Quadro({ q, quadro, socio, emCotacao, enviando, onEditar, onTirar, onPd
         )}
         <tfoot>
           {!quadro.semItens && <tr><td colSpan={2}>Frete</td>{f.map((p) => <td key={p.id} className="num">{p.frete ? reais(p.frete) : '—'}</td>)}</tr>}
+          {f.some((p) => p.descontoValor > 0) && <tr><td colSpan={2}>Desconto</td>{f.map((p) => <td key={p.id} className="num">{p.descontoValor > 0 ? <>− {reais(p.descontoValor)}{p.desconto_tipo === 'pct' && <><br /><span className="label">{numBR(p.desconto)}%</span></>}</> : '—'}</td>)}</tr>}
           <tr className="cot-total"><td colSpan={2}>Total</td>{f.map((p) => <td key={p.id} className={`num${p.menor ? ' cot-menor' : ''}`}>{reais(p.total)}{p.faltam > 0 && <><br /><span className="label">faltam {p.faltam}</span></>}</td>)}</tr>
-          <tr><td colSpan={2}>Entrega</td>{f.map((p) => <td key={p.id}>{p.prazo ?? '—'}</td>)}</tr>
-          <tr><td colSpan={2}>Pagamento</td>{f.map((p) => <td key={p.id}>{p.condicoes ?? '—'}</td>)}</tr>
+          {f.some((p) => p.prazo) && <tr><td colSpan={2}>Entrega</td>{f.map((p) => <td key={p.id}>{p.prazo ?? '—'}</td>)}</tr>}
+          <tr><td colSpan={2}>Pagamento</td>{f.map((p) => <td key={p.id} className="cot-pag">{p.condicoes ?? '—'}</td>)}</tr>
           {f.some((p) => p.observacao) && <tr><td colSpan={2}>Observação</td>{f.map((p) => <td key={p.id} className="cot-obs">{p.observacao ?? '—'}</td>)}</tr>}
         </tfoot>
       </table>
@@ -277,7 +278,8 @@ function Quadro({ q, quadro, socio, emCotacao, enviando, onEditar, onTirar, onPd
               {escolhido(p) ? <span className="tag green">{podeEscolher ? 'Sua escolha' : 'Escolhido'}</span> : p.menor && <span className="tag green">Menor total</span>}
             </div>
             <span className="num cot-loja-total">{reais(p.total)}</span>
-            <span className="label">{[p.prazo && `Entrega: ${p.prazo}`, p.condicoes && `Pagamento: ${p.condicoes}`, p.faltam ? `${p.faltam} ${p.faltam === 1 ? 'item' : 'itens'} sem preço` : null].filter(Boolean).join(' · ') || ' '}</span>
+            <span className="label">{[p.descontoValor > 0 && `Desconto: ${reais(p.descontoValor)}`, p.prazo && `Entrega: ${p.prazo}`, p.faltam ? `${p.faltam} ${p.faltam === 1 ? 'item' : 'itens'} sem preço` : null].filter(Boolean).join(' · ') || ' '}</span>
+            {p.condicoes && <span className="label cot-pag">{p.condicoes}</span>}
             <div className="cot-loja-acoes">
               {p.arquivo ? <button type="button" className="btn-texto" onClick={() => onPdf(p.arquivo)}>Abrir PDF da proposta</button> : <span className="label">sem PDF</span>}
               {socio && emCotacao && <>
@@ -365,6 +367,7 @@ function FormFornecedor({ q, proposta, onSalvo, onCancelar }) {
   const [d, setD] = useState(() => ({
     id: proposta?.id, fornecedor: proposta?.fornecedor ?? '', prazo: proposta?.prazo ?? '', condicoes: proposta?.condicoes ?? '',
     frete: proposta?.frete ? numBR(proposta.frete) : '', observacao: proposta?.observacao ?? '',
+    desconto: proposta?.desconto ? numBR(proposta.desconto) : '', desconto_tipo: proposta?.desconto_tipo ?? 'reais',
     precos: Object.fromEntries(q.itens.map((i) => [i.id, proposta?.precos?.[i.id] !== undefined ? numBR(proposta.precos[i.id]) : ''])),
   }))
   const [arquivo, setArquivo] = useState(null)
@@ -390,7 +393,8 @@ function FormFornecedor({ q, proposta, onSalvo, onCancelar }) {
   const mudaPreco = (id) => (e) => setD({ ...d, precos: { ...d.precos, [id]: e.target.value } })
   const totalItem = (i) => { const v = lerNumero(d.precos[i.id]); return v === null ? null : arred(v * i.quantidade) }
   const subtotal = arred(q.itens.reduce((s, i) => s + (totalItem(i) ?? 0), 0))
-  const total = arred(subtotal + (lerNumero(d.frete) ?? 0))
+  const abate = valorDoDesconto(subtotal, lerNumero(d.desconto) ?? 0, d.desconto_tipo)
+  const total = arred(subtotal + (lerNumero(d.frete) ?? 0) - abate)
 
   const salvar = (e) => {
     e.preventDefault()
@@ -425,17 +429,27 @@ function FormFornecedor({ q, proposta, onSalvo, onCancelar }) {
             ))}
           </div>
         )}
-        <div className="cot-campos">
+        {/* Só frete, desconto e condições de pagamento (pedido da Manuela, 18/12/2026). */}
+        <div className="cot-campos cot-campos-2">
           <div className="field"><label className="label" htmlFor="f-frete">Frete (R$)</label>
             <input id="f-frete" inputMode="decimal" value={d.frete} onChange={muda('frete')} placeholder="0,00" /></div>
-          <div className="field"><label className="label" htmlFor="f-prazo">Prazo de entrega</label>
-            <input id="f-prazo" value={d.prazo} onChange={muda('prazo')} placeholder="Ex.: 15 dias" /></div>
-          <div className="field"><label className="label" htmlFor="f-pag">Pagamento</label>
-            <input id="f-pag" value={d.condicoes} onChange={muda('condicoes')} placeholder="Ex.: 30/60 dias" /></div>
+          <div className="field">
+            <label className="label" htmlFor="f-desc">Desconto</label>
+            <div className="cot-desconto">
+              <input id="f-desc" inputMode="decimal" value={d.desconto} onChange={muda('desconto')} placeholder={d.desconto_tipo === 'pct' ? '0' : '0,00'} />
+              <div className="seg cot-desc-tipo" role="group" aria-label="Desconto em">
+                {[['reais', 'R$'], ['pct', '%']].map(([k, n]) => (
+                  <button key={k} type="button" aria-pressed={d.desconto_tipo === k} onClick={() => setD({ ...d, desconto_tipo: k })}>{n}</button>
+                ))}
+              </div>
+            </div>
+            {abate > 0 && <span className="label">{d.desconto_tipo === 'pct' ? `Tira ${reais(abate)} dos itens` : 'Tira do total da loja'}</span>}
+          </div>
         </div>
-        <div className="field"><label className="label" htmlFor="f-obs">Observação (aparece no quadro)</label>
-          <input id="f-obs" value={d.observacao} onChange={muda('observacao')} placeholder="Ex.: preço válido por 7 dias" /></div>
-        <p className="cot-soma">Total desta loja: <b className="num">{reais(total)}</b></p>
+        <div className="field"><label className="label" htmlFor="f-pag">Condições de pagamento</label>
+          <textarea id="f-pag" rows={3} value={d.condicoes} onChange={muda('condicoes')}
+            placeholder={'Ex.:\n5% de desconto no Pix\n3x sem juros no cartão'} /></div>
+        <p className="cot-soma">Total desta loja: <b className="num">{reais(total)}</b>{abate > 0 && <span className="label"> (já com {reais(abate)} de desconto)</span>}</p>
         {erro && <p className="acesso-erro">{erro}</p>}
         <div className="cot-botoes">
           <button type="button" className="btn" onClick={onCancelar} disabled={salvando}>Cancelar</button>
