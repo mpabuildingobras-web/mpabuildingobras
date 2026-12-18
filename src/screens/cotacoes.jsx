@@ -96,6 +96,20 @@ function CartaoCotacao({ q, socio, usuario, obra, aberta, alternar, recarregar, 
     recarregar()
   })
 
+  // Reabrir para alterar (18/12/2026, pedido da Manuela): a cotação volta para "Em cotação". Enquanto
+  // isso o cliente não vê o quadro e a escolha dele é desfeita; os comentários ficam. Depois de
+  // alterar, "Enviar ao cliente" de novo.
+  const reabrir = () => rodar(async () => {
+    const aviso = `Reabrir "${q.titulo}" para alterar?\n\nEnquanto você altera, o cliente não vê esta cotação`
+      + (q.escolhida ? ` e a escolha dele (${q.escolhida}) é desfeita, para ele escolher de novo.` : '.')
+      + '\nQuando terminar, toque em "Enviar ao cliente" de novo.'
+    if (!window.confirm(aviso)) return
+    const { erro } = await mudarStatusCotacao(q.id, 'Em cotação')
+    if (erro) return avisar(erro)
+    avisar('Cotação reaberta. Altere os itens e os fornecedores e envie de novo ao cliente.')
+    recarregar()
+  })
+
   const apagar = () => rodar(async () => {
     if (!window.confirm(`Apagar a cotação "${q.titulo}"? Saem junto os fornecedores e os PDFs.`)) return
     const { erro } = await excluirCotacao(q.id)
@@ -165,6 +179,7 @@ function CartaoCotacao({ q, socio, usuario, obra, aberta, alternar, recarregar, 
           <div className="cot-botoes">
             {socio && emCotacao && !editandoItens && !fornecedor && <button className="btn btn-primary" onClick={() => setFornecedor('novo')}>+ Fornecedor</button>}
             {socio && emCotacao && !editandoItens && !fornecedor && <button className="btn" onClick={() => setEditandoItens(true)}>Editar itens</button>}
+            {socio && !emCotacao && !editandoItens && !fornecedor && <button className="btn" disabled={enviando} onClick={reabrir}>Reabrir para alterar</button>}
             {q.propostas.length > 0 && <button className="btn" onClick={() => { if (!gerarPdf(q, obra)) avisar('O navegador bloqueou a janela do PDF. Permita janelas para este site e tente de novo.') }}>Gerar PDF do quadro</button>}
           </div>
 
